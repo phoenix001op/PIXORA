@@ -161,12 +161,14 @@ private fun LiveCameraScreen() {
                 if (!caps.hasFlash) flashMode = ImageCapture.FLASH_MODE_OFF
                 controller.setFlashMode(flashMode)
 
-                val requestedExposure = if (restoreAutoExposureOnReady) 0f else exposure
-                val restoredExposure = requestedExposure.coerceIn(
-                    caps.exposureMin.toFloat(), caps.exposureMax.toFloat()
-                )
-                exposure = restoredExposure
-                controller.setExposure(restoredExposure.roundToInt()) { message -> statusMessage = message }
+                if (!manualSettings.enabled) {
+                    val requestedExposure = if (restoreAutoExposureOnReady) 0f else exposure
+                    val restoredExposure = requestedExposure.coerceIn(
+                        caps.exposureMin.toFloat(), caps.exposureMax.toFloat()
+                    )
+                    exposure = restoredExposure
+                    controller.setExposure(restoredExposure.roundToInt()) { message -> statusMessage = message }
+                }
                 restoreAutoExposureOnReady = false
 
                 if (!caps.supportsManualSensor && manualSettings.enabled) {
@@ -291,7 +293,7 @@ private fun LiveCameraScreen() {
                     onValueChange = { zoom = it; controller.setZoom(it) { message -> statusMessage = message } },
                     valueRange = caps.minZoom..caps.maxZoom)
             }
-            if (caps.exposureMin < caps.exposureMax) {
+            if (!manualSettings.enabled && caps.exposureMin < caps.exposureMax) {
                 Text("Exposure  ${"%.2f".format(exposure.roundToInt() * caps.exposureStep)} EV", color = Color.White,
                     style = MaterialTheme.typography.labelMedium)
                 Slider(value = exposure.coerceIn(caps.exposureMin.toFloat(), caps.exposureMax.toFloat()),

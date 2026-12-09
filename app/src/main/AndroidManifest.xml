@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Live preview and photo capture. Requested at runtime with an explanation. -->
-    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.CAMERA" />\n    <!-- Required only for saving shared-gallery photos on Android 8 and 9. -->\n    <uses-permission\n        android:name="android.permission.WRITE_EXTERNAL_STORAGE"\n        android:maxSdkVersion="28" />
 
     <!-- Camera hardware is used, but the app still installs on devices where it is missing
          so it can show a proper "camera unavailable" message. -->

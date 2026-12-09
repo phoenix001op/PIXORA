@@ -20,7 +20,7 @@ import java.util.Locale
 import java.util.concurrent.Executor
 
 /**
- * Owns the CameraX use cases for the camera screen. Binding is explicitly lifecycle-aware;
+ * Owns the CameraX use cases for the camera screen. Binding is lifecycle-aware;
  * callers must invoke [unbind] when the screen leaves composition.
  */
 class CameraController(context: Context) {
@@ -111,37 +111,37 @@ class CameraController(context: Context) {
         }
 
         val resolver = appContext.contentResolver
-        val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val photoUri = resolver.insert(collection, values)
-        if (photoUri == null) {
-            onError("Could not create a photo in your gallery. Check available storage.")
-            return
-        }
-
-        val outputOptions = ImageCapture.OutputFileOptions.Builder(resolver, photoUri, values)
-            .build()
+        val outputOptions = ImageCapture.OutputFileOptions.Builder(
+            resolver,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values,
+        ).build()
 
         capture.takePicture(
             outputOptions,
             mainExecutor,
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    val savedUri = output.savedUri
+                    if (savedUri == null) {
+                        onError("The camera finished but did not return a photo location.")
+                        return
+                    }
                     try {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             val completed = ContentValues().apply {
                                 put(MediaStore.Images.Media.IS_PENDING, 0)
                             }
-                            resolver.update(photoUri, completed, null, null)
+                            resolver.update(savedUri, completed, null, null)
                         }
-                        onSaved(photoUri)
+                        onSaved(savedUri)
                     } catch (exception: Exception) {
-                        resolver.delete(photoUri, null, null)
+                        resolver.delete(savedUri, null, null)
                         onError(exception.localizedMessage ?: "Could not finish saving the photo.")
                     }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
-                    resolver.delete(photoUri, null, null)
                     onError(exception.localizedMessage ?: "Photo capture failed. Please try again.")
                 }
             },

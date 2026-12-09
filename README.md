@@ -2,7 +2,7 @@
 
 A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
-**Status: Stage 1 of 10 complete** (project scaffold, theme, navigation, camera permission flow).
+**Status: Stage 1 of 10 complete.** The current scaffold compiles in GitHub Actions; Stages 2 and 3 are planned and are not implemented yet. A successful scaffold build does not mean the camera features are working.
 
 ## Requirements
 
@@ -15,16 +15,18 @@ A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material
 
 Open the project folder in Android Studio and let Gradle sync, or from a terminal with the Android SDK configured (`ANDROID_HOME` or `local.properties`):
 
-```
+```bash
 ./gradlew assembleDebug      # app/build/outputs/apk/debug
 ./gradlew assembleRelease    # unsigned unless keystore.properties exists
 ```
+
+On Windows PowerShell use `.\gradlew.bat assembleDebug`.
 
 ### Release signing
 
 Create `keystore.properties` in the project root (it is git-ignored):
 
-```
+```properties
 storeFile=release.jks
 storePassword=...
 keyAlias=...
@@ -50,17 +52,19 @@ navigation/  Destination, PixoraRoot
 |---|---|---|
 | 1 | Project, architecture, theme, navigation | Done |
 | 2 | Live CameraX preview and capture | Next |
-| 3 | Camera controls, aspect ratios, manual controls | |
-| 4 | AI composition, subject detection and tracking | |
-| 5 | Film presets and image processing | |
-| 6 | Photo editor | |
-| 7 | Frames and date stamps | |
-| 8 | Gallery and export | |
-| 9 | Settings and performance mode | |
-| 10 | Testing, fixes, APKs | |
+| 3 | Camera controls, aspect ratios, manual controls | Planned (after Stage 2) |
+| 4 | AI composition, subject detection and tracking | Planned |
+| 5 | Film presets and image processing | Planned |
+| 6 | Photo editor | Planned |
+| 7 | Frames and date stamps | Planned |
+| 8 | Gallery and export | Planned |
+| 9 | Settings and performance mode | Planned |
+| 10 | Testing, fixes, APKs | Planned |
+
+See [NOTES.md](NOTES.md) for the detailed Stage 2 and Stage 3 implementation requirements, acceptance checklists, and handoff instructions.
 
 Sections not yet built show a "built in Stage N" pane. These are removed as each stage lands.
 
 ## Privacy
 
-Camera and editing work offline. Photos are processed on device and never uploaded. No analytics or tracking. Any future feature needing internet access will be listed here.
+The intended camera and editing workflow is on-device. Photos should not be uploaded. No analytics or tracking. Any future feature needing internet access must be documented here.

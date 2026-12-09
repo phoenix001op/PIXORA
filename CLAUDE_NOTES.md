@@ -6,8 +6,8 @@ Read this first at the start of every session. Update it at the end of every tas
 
 - Native Android camera/photo app named **PIXORA** (repo: PIXORA, owner phoenix001op).
 - Kotlin, Jetpack Compose, Material 3, CameraX (+ Camera2 interop), ML Kit, OpenCV, Room, DataStore, Coil, MediaStore.
-- Package `com.PIXORA.app`, minSdk 26, compileSdk/targetSdk 35. MVVM + Clean Architecture.
-- Original UI and branding (inspired by the iOS app "PIXORA", no copied code or assets).
+- Package `com.framed.app`, minSdk 26, compileSdk/targetSdk 35. MVVM + Clean Architecture.
+- Original UI and branding (inspired by the iOS photography app "Framed", no copied code or assets).
 - Full spec: the user's long prompt (10 stages). Key rules: no fake AI, no fake manual controls, every button works, no single giant file, update docs per stage.
 
 ## Stage plan and status

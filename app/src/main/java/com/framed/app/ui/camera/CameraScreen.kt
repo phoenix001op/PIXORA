@@ -87,7 +87,7 @@ private fun LiveCameraScreen() {
                 isCapturing = false
                 statusMessage = context.getString(R.string.camera_photo_saved)
             },
-            onError = { message ->
+            onFailure = { message ->
                 isCapturing = false
                 statusMessage = message
             },

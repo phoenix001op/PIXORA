@@ -191,7 +191,13 @@ class CameraController(context: Context) {
         }, mainExecutor)
     }
 
-    fun focus(previewView: PreviewView, x: Float, y: Float, onFailure: (String) -> Unit = {}) {
+    fun focus(
+        previewView: PreviewView,
+        x: Float,
+        y: Float,
+        onComplete: () -> Unit = {},
+        onFailure: (String) -> Unit = {},
+    ) {
         val active = camera ?: return
         try {
             val point = previewView.meteringPointFactory.createPoint(x, y)
@@ -200,7 +206,8 @@ class CameraController(context: Context) {
             )
             future.addListener({
                 try {
-                    if (!future.get().isFocusSuccessful) onFailure("The camera could not lock focus at that point.")
+                    future.get()
+                    onComplete()
                 } catch (e: Exception) {
                     onFailure(e.cause?.localizedMessage ?: "Tap to focus is unavailable.")
                 }

@@ -3,18 +3,23 @@ package com.framed.app.ui.camera
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Rational
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,12 +27,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +54,13 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.framed.app.R
+import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
+import com.framed.app.data.camera.ManualCameraSettings
 import com.framed.app.ui.components.PermissionGate
+import kotlin.math.roundToInt
+
+private data class AspectChoice(val label: String, val ratio: Rational, val previewRatio: Float)
 
 @Composable
 fun CameraScreen() {
@@ -54,9 +68,7 @@ fun CameraScreen() {
         permission = Manifest.permission.CAMERA,
         title = stringResource(R.string.permission_camera_title),
         rationale = stringResource(R.string.permission_camera_rationale),
-    ) {
-        LiveCameraScreen()
-    }
+    ) { LiveCameraScreen() }
 }
 
 @Composable
@@ -70,12 +82,31 @@ private fun LiveCameraScreen() {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    val ratios = remember {
+        listOf(
+            AspectChoice("4:3", Rational(4, 3), 4f / 3f),
+            AspectChoice("16:9", Rational(16, 9), 16f / 9f),
+            AspectChoice("1:1", Rational(1, 1), 1f),
+        )
+    }
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var aspect by remember { mutableStateOf(ratios[0]) }
+    var capabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
     var cameraReady by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var flashMode by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
+    var zoom by remember { mutableStateOf(1f) }
+    var exposure by remember { mutableStateOf(0f) }
+    var manualExpanded by remember { mutableStateOf(false) }
+    var manualEnabled by remember { mutableStateOf(false) }
+    var manualDraftIso by remember { mutableStateOf(100f) }
+    var manualDraftExposure by remember { mutableStateOf(10_000_000f) }
+    var manualDraftFocus by remember { mutableStateOf(0f) }
+    var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
+    var focusMessage by remember { mutableStateOf<String?>(null) }
 
     fun capturePhoto() {
         if (!cameraReady || isCapturing) return
@@ -100,17 +131,28 @@ private fun LiveCameraScreen() {
         else statusMessage = context.getString(R.string.camera_storage_permission_denied)
     }
 
-    DisposableEffect(controller, previewView, lifecycleOwner, lensFacing) {
+    DisposableEffect(controller, previewView, lifecycleOwner, lensFacing, aspect, manualSettings) {
         cameraReady = false
+        capabilities = null
         cameraError = null
-        statusMessage = null
         controller.bind(
             lifecycleOwner = lifecycleOwner,
             previewView = previewView,
             lensFacing = lensFacing,
-            onReady = {
+            aspectRatio = aspect.ratio,
+            manualSettings = manualSettings,
+            onReady = { caps ->
+                capabilities = caps
                 cameraReady = true
                 cameraError = null
+                zoom = zoom.coerceIn(caps.minZoom, caps.maxZoom)
+                exposure = exposure.coerceIn(caps.exposureMin.toFloat(), caps.exposureMax.toFloat())
+                if (!caps.hasFlash) flashMode = ImageCapture.FLASH_MODE_OFF
+                if (!caps.supportsManualSensor && manualSettings.enabled) {
+                    manualSettings = ManualCameraSettings()
+                    manualEnabled = false
+                    statusMessage = "Manual sensor controls are not supported by this camera."
+                }
             },
             onError = { message ->
                 cameraReady = false
@@ -124,160 +166,187 @@ private fun LiveCameraScreen() {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
+                Text(stringResource(R.string.camera_title), color = Color.White,
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = stringResource(R.string.camera_title),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                        stringResource(R.string.camera_rear_lens)
-                    } else {
-                        stringResource(R.string.camera_front_lens)
-                    },
-                    color = Color.LightGray,
-                    style = MaterialTheme.typography.labelMedium,
+                    if (lensFacing == CameraSelector.LENS_FACING_BACK) stringResource(R.string.camera_rear_lens)
+                    else stringResource(R.string.camera_front_lens),
+                    color = Color.LightGray, style = MaterialTheme.typography.labelMedium,
                 )
             }
-            FilledIconButton(
-                onClick = {
-                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                        CameraSelector.LENS_FACING_FRONT
-                    } else {
-                        CameraSelector.LENS_FACING_BACK
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (capabilities?.hasFlash == true) {
+                    TextButton(onClick = {
+                        flashMode = when (flashMode) {
+                            ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO
+                            ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON
+                            else -> ImageCapture.FLASH_MODE_OFF
+                        }
+                        controller.setFlashMode(flashMode)
+                    }) {
+                        Text(when (flashMode) {
+                            ImageCapture.FLASH_MODE_AUTO -> "Flash Auto"
+                            ImageCapture.FLASH_MODE_ON -> "Flash On"
+                            else -> "Flash Off"
+                        }, color = Color.White)
                     }
-                },
-                enabled = !isCapturing,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Cameraswitch,
-                    contentDescription = stringResource(R.string.camera_switch_lens),
-                )
+                }
+                FilledIconButton(
+                    onClick = {
+                        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
+                            CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                        flashMode = ImageCapture.FLASH_MODE_OFF
+                        manualEnabled = false
+                        manualSettings = ManualCameraSettings()
+                    },
+                    enabled = !isCapturing,
+                ) {
+                    Icon(Icons.Filled.Cameraswitch, contentDescription = stringResource(R.string.camera_switch_lens))
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            ratios.forEach { choice ->
+                TextButton(onClick = { aspect = choice }, enabled = aspect != choice) {
+                    Text(choice.label, color = if (aspect == choice) Color(0xFFFFD180) else Color.White)
+                }
             }
         }
 
         Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f).aspectRatio(aspect.previewRatio)
+                .background(Color(0xFF151515), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
                 factory = { previewView },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF151515)),
+                modifier = Modifier.fillMaxSize().pointerInput(cameraReady) {
+                    detectTapGestures { point ->
+                        if (cameraReady) {
+                            focusMessage = "Focusing…"
+                            controller.focus(previewView, point.x, point.y) { message -> focusMessage = message }
+                        }
+                    }
+                },
             )
-
             if (!cameraReady && cameraError == null) {
-                Surface(
-                    color = Color(0xCC202020),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = stringResource(R.string.camera_starting),
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                Surface(color = Color(0xCC202020), shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        Text("Starting camera…", color = Color.White)
                     }
                 }
             }
-
-            if (cameraError != null) {
-                Surface(
-                    modifier = Modifier.padding(20.dp),
-                    color = Color(0xE6202020),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Text(
-                        text = cameraError.orEmpty(),
-                        modifier = Modifier.padding(20.dp),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+            cameraError?.let {
+                Surface(Modifier.padding(20.dp), color = Color(0xE6202020), shape = RoundedCornerShape(16.dp)) {
+                    Text(it, Modifier.padding(20.dp), color = Color.White)
+                }
+            }
+            focusMessage?.let {
+                Surface(Modifier.align(Alignment.TopCenter).padding(10.dp),
+                    color = Color(0xAA202020), shape = RoundedCornerShape(8.dp)) {
+                    Text(it, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Color.White)
                 }
             }
         }
 
-        Spacer(Modifier.size(12.dp))
+        val caps = capabilities
+        if (caps != null && cameraReady) {
+            if (caps.maxZoom > caps.minZoom) {
+                Text("Zoom  ${"%.1f".format(zoom)}×", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Slider(value = zoom.coerceIn(caps.minZoom, caps.maxZoom),
+                    onValueChange = { zoom = it; controller.setZoom(it) },
+                    valueRange = caps.minZoom..caps.maxZoom)
+            }
+            if (caps.exposureMin < caps.exposureMax) {
+                Text("Exposure  ${exposure.roundToInt()} EV steps", color = Color.White,
+                    style = MaterialTheme.typography.labelMedium)
+                Slider(value = exposure.coerceIn(caps.exposureMin.toFloat(), caps.exposureMax.toFloat()),
+                    onValueChange = { exposure = it; controller.setExposure(it.roundToInt()) },
+                    valueRange = caps.exposureMin.toFloat()..caps.exposureMax.toFloat())
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("Manual controls", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = { manualExpanded = !manualExpanded }) {
+                    Text(if (manualExpanded) "Hide" else "Advanced", color = Color(0xFFFFD180))
+                }
+            }
+            if (manualExpanded) {
+                if (!caps.supportsManualSensor) {
+                    Text("This camera does not report manual sensor support. Automatic mode remains active.",
+                        color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (manualEnabled) "Manual mode" else "Automatic mode", color = Color.White)
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = {
+                            manualEnabled = !manualEnabled
+                            manualSettings = if (manualEnabled) ManualCameraSettings(
+                                enabled = true,
+                                iso = manualDraftIso.roundToInt().coerceIn(caps.minIso, caps.maxIso),
+                                exposureTimeNanos = manualDraftExposure.toLong().coerceIn(caps.minExposureNanos, caps.maxExposureNanos),
+                                focusDistance = manualDraftFocus.coerceIn(0f, caps.minFocusDistance),
+                            ) else ManualCameraSettings()
+                        }) { Text(if (manualEnabled) "Use Auto" else "Enable") }
+                    }
+                    if (caps.minFocusDistance > 0f) {
+                        Text("Focus distance", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Slider(manualDraftFocus.coerceIn(0f, caps.minFocusDistance),
+                            { manualDraftFocus = it },
+                            valueRange = 0f..caps.minFocusDistance)
+                    }
+                    Text("ISO: ${manualDraftIso.roundToInt()}", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Slider(manualDraftIso.coerceIn(caps.minIso.toFloat(), caps.maxIso.toFloat()),
+                        { manualDraftIso = it },
+                        valueRange = caps.minIso.toFloat()..caps.maxIso.toFloat())
+                    Text("Shutter: ${(manualDraftExposure / 1_000_000f).roundToInt()} ms",
+                        color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Slider(manualDraftExposure.coerceIn(caps.minExposureNanos.toFloat(), caps.maxExposureNanos.toFloat()),
+                        { manualDraftExposure = it },
+                        valueRange = caps.minExposureNanos.toFloat()..caps.maxExposureNanos.toFloat())
+                    Button(onClick = {
+                        if (manualEnabled) manualSettings = ManualCameraSettings(
+                            enabled = true,
+                            iso = manualDraftIso.roundToInt().coerceIn(caps.minIso, caps.maxIso),
+                            exposureTimeNanos = manualDraftExposure.toLong().coerceIn(caps.minExposureNanos, caps.maxExposureNanos),
+                            focusDistance = manualDraftFocus.coerceIn(0f, caps.minFocusDistance),
+                        )
+                    }, enabled = manualEnabled) { Text("Apply manual settings") }
+                    Text("Changes apply when you press Apply; rebinding briefly restarts the preview.",
+                        color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
             FilledIconButton(
                 onClick = {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                        ) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    } else {
-                        capturePhoto()
-                    }
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                    ) storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    else capturePhoto()
                 },
                 enabled = cameraReady && !isCapturing,
-                modifier = Modifier.size(76.dp),
-                shape = CircleShape,
+                modifier = Modifier.size(68.dp), shape = CircleShape,
             ) {
-                if (isCapturing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(30.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 3.dp,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.PhotoCamera,
-                        contentDescription = stringResource(R.string.camera_capture),
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
+                if (isCapturing) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                else Icon(Icons.Filled.PhotoCamera, contentDescription = stringResource(R.string.camera_capture), modifier = Modifier.size(32.dp))
             }
         }
-
-        statusMessage?.let { message ->
-            Text(
-                text = message,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                color = if (message == context.getString(R.string.camera_photo_saved)) {
-                    Color(0xFF9FE3B0)
-                } else {
-                    Color(0xFFFFB4AB)
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        statusMessage?.let { Text(it, Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            color = if (it == context.getString(R.string.camera_photo_saved)) Color(0xFF9FE3B0) else Color(0xFFFFB4AB),
+            style = MaterialTheme.typography.bodySmall) }
     }
 }

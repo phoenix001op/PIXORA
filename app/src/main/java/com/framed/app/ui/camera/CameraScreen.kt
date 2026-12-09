@@ -203,7 +203,7 @@ private fun LiveCameraScreen() {
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (capabilities?.hasFlash == true) {
+                if (capabilities?.hasFlash == true && !manualSettings.enabled) {
                     TextButton(onClick = {
                         flashMode = when (flashMode) {
                             ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO

@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -188,7 +191,7 @@ private fun LiveCameraScreen() {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -244,7 +247,7 @@ private fun LiveCameraScreen() {
         }
 
         Box(
-            modifier = Modifier.fillMaxWidth().weight(1f).aspectRatio(aspect.previewRatio)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 260.dp)
                 .background(Color(0xFF151515), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {

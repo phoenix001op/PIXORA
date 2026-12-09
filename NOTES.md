@@ -85,7 +85,7 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 
 ## Stage 3 — Camera controls, aspect ratios, and manual controls
 
-**Status: Implemented in code; CI validation pending; physical-device validation pending. Do not mark complete until the checklist below is tested.**
+**Status: Implemented in code; GitHub Actions debug build passed (run 48337531516); physical-device validation pending. Do not mark fully complete until the checklist below is tested.**
 
 ### Landed implementation
 
@@ -187,4 +187,4 @@ Stage 2 and Stage 3 implementation code is present on `main`. Next, resolve any 
 ## Device test log
 
 - Stage 2: GitHub Actions debug build passed (run 48329700340); physical-device test still pending.
-- Stage 3: Implementation committed (camera controls, aspect ratios, capability-gated manual settings). CI build for the latest commit is pending; physical-device testing not yet performed.
+- Stage 3: Implementation committed (camera controls, aspect ratios, capability-gated manual settings). GitHub Actions debug build passed on implementation commit 1dc9ed1051a963c395d8353ea93dd8d46add2e8d (run 48337531516); physical-device testing not yet performed.

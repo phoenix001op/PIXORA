@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import com.framed.app.data.camera.CameraController
 import com.framed.app.data.camera.ManualCameraSettings
 import com.framed.app.ui.components.PermissionGate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private data class AspectChoice(val label: String, val ratio: Rational, val previewRatio: Float)
 
@@ -122,6 +124,13 @@ private fun LiveCameraScreen() {
                 statusMessage = message
             },
         )
+    }
+
+    LaunchedEffect(focusMessage) {
+        if (focusMessage != null) {
+            delay(1_300)
+            focusMessage = null
+        }
     }
 
     val storagePermissionLauncher = rememberLauncherForActivityResult(
@@ -233,7 +242,11 @@ private fun LiveCameraScreen() {
                     detectTapGestures { point ->
                         if (cameraReady) {
                             focusMessage = "Focusing…"
-                            controller.focus(previewView, point.x, point.y) { message -> focusMessage = message }
+                            controller.focus(
+                                previewView, point.x, point.y,
+                                onComplete = { focusMessage = "Focus updated" },
+                                onFailure = { message -> focusMessage = message },
+                            )
                         }
                     }
                 },
@@ -265,14 +278,15 @@ private fun LiveCameraScreen() {
             if (caps.maxZoom > caps.minZoom) {
                 Text("Zoom  ${"%.1f".format(zoom)}×", color = Color.White, style = MaterialTheme.typography.labelMedium)
                 Slider(value = zoom.coerceIn(caps.minZoom, caps.maxZoom),
-                    onValueChange = { zoom = it; controller.setZoom(it) },
+                    onValueChange = { zoom = it; controller.setZoom(it) { message -> statusMessage = message } },
                     valueRange = caps.minZoom..caps.maxZoom)
             }
             if (caps.exposureMin < caps.exposureMax) {
-                Text("Exposure  ${exposure.roundToInt()} EV steps", color = Color.White,
+                Text("Exposure  ${"%.2f".format(exposure.roundToInt() * caps.exposureStep)} EV", color = Color.White,
                     style = MaterialTheme.typography.labelMedium)
                 Slider(value = exposure.coerceIn(caps.exposureMin.toFloat(), caps.exposureMax.toFloat()),
-                    onValueChange = { exposure = it; controller.setExposure(it.roundToInt()) },
+                    steps = (caps.exposureMax - caps.exposureMin - 1).coerceAtLeast(0),
+                    onValueChange = { exposure = it; controller.setExposure(it.roundToInt()) { message -> statusMessage = message } },
                     valueRange = caps.exposureMin.toFloat()..caps.exposureMax.toFloat())
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -307,14 +321,18 @@ private fun LiveCameraScreen() {
                             valueRange = 0f..caps.minFocusDistance)
                     }
                     Text("ISO: ${manualDraftIso.roundToInt()}", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Slider(manualDraftIso.coerceIn(caps.minIso.toFloat(), caps.maxIso.toFloat()),
-                        { manualDraftIso = it },
-                        valueRange = caps.minIso.toFloat()..caps.maxIso.toFloat())
+                    if (caps.maxIso > caps.minIso) {
+                        Slider(manualDraftIso.coerceIn(caps.minIso.toFloat(), caps.maxIso.toFloat()),
+                            { manualDraftIso = it },
+                            valueRange = caps.minIso.toFloat()..caps.maxIso.toFloat())
+                    }
                     Text("Shutter: ${(manualDraftExposure / 1_000_000f).roundToInt()} ms",
                         color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Slider(manualDraftExposure.coerceIn(caps.minExposureNanos.toFloat(), caps.maxExposureNanos.toFloat()),
-                        { manualDraftExposure = it },
-                        valueRange = caps.minExposureNanos.toFloat()..caps.maxExposureNanos.toFloat())
+                    if (caps.maxExposureNanos > caps.minExposureNanos) {
+                        Slider(manualDraftExposure.coerceIn(caps.minExposureNanos.toFloat(), caps.maxExposureNanos.toFloat()),
+                            { manualDraftExposure = it },
+                            valueRange = caps.minExposureNanos.toFloat()..caps.maxExposureNanos.toFloat())
+                    }
                     Button(onClick = {
                         if (manualEnabled) manualSettings = ManualCameraSettings(
                             enabled = true,

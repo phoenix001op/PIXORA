@@ -85,5 +85,5 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // CameraX, ML Kit, OpenCV, Room and Coil are wired in by the stages that use them.
+    // Stage 2: lifecycle-aware camera preview and still capture.\n    implementation(libs.androidx.camera.core)\n    implementation(libs.androidx.camera.camera2)\n    implementation(libs.androidx.camera.lifecycle)\n    implementation(libs.androidx.camera.view)
 }

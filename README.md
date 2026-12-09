@@ -1,4 +1,4 @@
-# FRAMED
+# PIXORA
 
 A native Android photography app (repository name: PIXORA). Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
@@ -33,7 +33,7 @@ keyPassword=...
 
 ## Architecture
 
-MVVM + Clean Architecture, package `com.framed.app`:
+MVVM + Clean Architecture, package `com.pixora.app`:
 
 ```
 data/        camera, database, preferences, repository      (Stages 2, 8, 9)
@@ -41,7 +41,7 @@ domain/      model, repository, usecase                     (grows per stage)
 ui/          camera, editor, gallery, settings, components, theme
 ai/          detection, composition, tracking               (Stage 4)
 image/       filters, processing, export                    (Stages 5 to 8)
-navigation/  Destination, FramedRoot
+navigation/  Destination, PixoraRoot
 ```
 
 ## Stage plan

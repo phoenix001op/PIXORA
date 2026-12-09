@@ -103,7 +103,7 @@ private fun LiveCameraScreen() {
     var zoom by remember { mutableStateOf(1f) }
     var exposure by remember { mutableStateOf(0f) }
     var manualExpanded by remember { mutableStateOf(false) }
-    var manualEnabled by remember { mutableStateOf(false) }
+    var restoreAutoExposureOnReady by remember { mutableStateOf(false) }
     var manualDraftIso by remember { mutableStateOf(100f) }
     var manualDraftExposure by remember { mutableStateOf(10_000_000f) }
     var manualDraftFocus by remember { mutableStateOf(0f) }
@@ -154,12 +154,23 @@ private fun LiveCameraScreen() {
                 capabilities = caps
                 cameraReady = true
                 cameraError = null
-                zoom = zoom.coerceIn(caps.minZoom, caps.maxZoom)
-                exposure = exposure.coerceIn(caps.exposureMin.toFloat(), caps.exposureMax.toFloat())
+                val restoredZoom = zoom.coerceIn(caps.minZoom, caps.maxZoom)
+                zoom = restoredZoom
+                controller.setZoom(restoredZoom) { message -> statusMessage = message }
+
                 if (!caps.hasFlash) flashMode = ImageCapture.FLASH_MODE_OFF
+                controller.setFlashMode(flashMode)
+
+                val requestedExposure = if (restoreAutoExposureOnReady) 0f else exposure
+                val restoredExposure = requestedExposure.coerceIn(
+                    caps.exposureMin.toFloat(), caps.exposureMax.toFloat()
+                )
+                exposure = restoredExposure
+                controller.setExposure(restoredExposure.roundToInt()) { message -> statusMessage = message }
+                restoreAutoExposureOnReady = false
+
                 if (!caps.supportsManualSensor && manualSettings.enabled) {
                     manualSettings = ManualCameraSettings()
-                    manualEnabled = false
                     statusMessage = "Manual sensor controls are not supported by this camera."
                 }
             },
@@ -213,7 +224,6 @@ private fun LiveCameraScreen() {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
                             CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                         flashMode = ImageCapture.FLASH_MODE_OFF
-                        manualEnabled = false
                         manualSettings = ManualCameraSettings()
                     },
                     enabled = !isCapturing,
@@ -302,17 +312,27 @@ private fun LiveCameraScreen() {
                         color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (manualEnabled) "Manual mode" else "Automatic mode", color = Color.White)
+                        Text(if (manualSettings.enabled) "Manual mode" else "Automatic mode", color = Color.White)
                         Spacer(Modifier.weight(1f))
                         Button(onClick = {
-                            manualEnabled = !manualEnabled
-                            manualSettings = if (manualEnabled) ManualCameraSettings(
-                                enabled = true,
-                                iso = manualDraftIso.roundToInt().coerceIn(caps.minIso, caps.maxIso),
-                                exposureTimeNanos = manualDraftExposure.toLong().coerceIn(caps.minExposureNanos, caps.maxExposureNanos),
-                                focusDistance = manualDraftFocus.coerceIn(0f, caps.minFocusDistance),
-                            ) else ManualCameraSettings()
-                        }) { Text(if (manualEnabled) "Use Auto" else "Enable") }
+                            if (manualSettings.enabled) {
+                                manualSettings = ManualCameraSettings()
+                                manualDraftIso = 100f
+                                manualDraftExposure = 10_000_000f
+                                manualDraftFocus = 0f
+                                exposure = 0f
+                                restoreAutoExposureOnReady = true
+                                statusMessage = "Automatic exposure and focus restored."
+                            } else {
+                                manualSettings = ManualCameraSettings(
+                                    enabled = true,
+                                    iso = manualDraftIso.roundToInt().coerceIn(caps.minIso, caps.maxIso),
+                                    exposureTimeNanos = manualDraftExposure.toLong().coerceIn(caps.minExposureNanos, caps.maxExposureNanos),
+                                    focusDistance = manualDraftFocus.coerceIn(0f, caps.minFocusDistance),
+                                )
+                                statusMessage = "Manual mode enabled. Apply your settings when ready."
+                            }
+                        }) { Text(if (manualSettings.enabled) "Use Auto" else "Enable Manual") }
                     }
                     if (caps.minFocusDistance > 0f) {
                         Text("Focus distance", color = Color.White, style = MaterialTheme.typography.labelSmall)
@@ -334,13 +354,13 @@ private fun LiveCameraScreen() {
                             valueRange = caps.minExposureNanos.toFloat()..caps.maxExposureNanos.toFloat())
                     }
                     Button(onClick = {
-                        if (manualEnabled) manualSettings = ManualCameraSettings(
+                        if (manualSettings.enabled) manualSettings = ManualCameraSettings(
                             enabled = true,
                             iso = manualDraftIso.roundToInt().coerceIn(caps.minIso, caps.maxIso),
                             exposureTimeNanos = manualDraftExposure.toLong().coerceIn(caps.minExposureNanos, caps.maxExposureNanos),
                             focusDistance = manualDraftFocus.coerceIn(0f, caps.minFocusDistance),
                         )
-                    }, enabled = manualEnabled) { Text("Apply manual settings") }
+                    }, enabled = manualSettings.enabled) { Text("Apply manual settings") }
                     Text("Changes apply when you press Apply; rebinding briefly restarts the preview.",
                         color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 }

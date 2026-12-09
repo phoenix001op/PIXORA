@@ -11,7 +11,16 @@
     <string name="permission_camera_rationale">PIXORA needs the camera to show the live preview and take photos. Everything is processed on your device and nothing is uploaded.</string>
     <string name="permission_camera_denied_permanent">Camera access is turned off. Open app settings and allow the Camera permission to continue.</string>
     <string name="permission_allow">Allow camera</string>
-    <string name="permission_open_settings">Open settings</string>\n\n    <string name="camera_title">PIXORA Camera</string>\n    <string name="camera_rear_lens">Rear camera</string>\n    <string name="camera_front_lens">Front camera</string>\n    <string name="camera_switch_lens">Switch camera</string>\n    <string name="camera_starting">Starting camera…</string>\n    <string name="camera_capture">Take photo</string>\n    <string name="camera_photo_saved">Photo saved to Pictures/PIXORA</string>\n    <string name="camera_storage_permission_denied">Storage permission is needed to save photos on this Android version.</string>
+    <string name="permission_open_settings">Open settings</string>
+
+    <string name="camera_title">PIXORA Camera</string>
+    <string name="camera_rear_lens">Rear camera</string>
+    <string name="camera_front_lens">Front camera</string>
+    <string name="camera_switch_lens">Switch camera</string>
+    <string name="camera_starting">Starting camera…</string>
+    <string name="camera_capture">Take photo</string>
+    <string name="camera_photo_saved">Photo saved to Pictures/PIXORA</string>
+    <string name="camera_storage_permission_denied">Storage permission is needed to save photos on this Android version.</string>
 
     <string name="pending_stage_title">%1$s</string>
     <string name="pending_stage_body">This section is built in %1$s of the implementation plan.</string>

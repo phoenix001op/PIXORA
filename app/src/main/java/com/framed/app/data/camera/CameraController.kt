@@ -89,6 +89,8 @@ class CameraController(context: Context) {
                 if (manualSettings.enabled && manualSupported) {
                     applyManualOptions(previewBuilder, captureBuilder, manualSettings, camera2Info)
                 }
+                // Automatic mode intentionally uses fresh builders with no manual Camera2 overrides.
+                // CameraX can therefore restore its normal auto-exposure and autofocus behavior.
 
                 val preview = previewBuilder.build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
@@ -148,17 +150,20 @@ class CameraController(context: Context) {
 
         Camera2Interop.Extender(preview)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-            .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
             .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
             .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposure)
         Camera2Interop.Extender(capture)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-            .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
             .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
             .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposure)
         if (minFocus > 0f) {
-            Camera2Interop.Extender(preview).setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
-            Camera2Interop.Extender(capture).setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
+            // Disable autofocus only when the device exposes a usable manual focus-distance range.
+            Camera2Interop.Extender(preview)
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
+            Camera2Interop.Extender(capture)
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
         }
     }
 

@@ -14,11 +14,11 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.pixora.app"
+    namespace = "com.framed.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pixora.app"
+        applicationId = "com.framed.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

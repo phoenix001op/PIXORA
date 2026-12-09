@@ -24,6 +24,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CancellationException
 
 data class CameraCapabilities(
     val hasFlash: Boolean,
@@ -190,8 +191,14 @@ class CameraController(context: Context) {
         val active = camera ?: return
         val future = active.cameraControl.setExposureCompensationIndex(index)
         future.addListener({
-            try { future.get() } catch (e: Exception) {
-                onFailure(e.cause?.localizedMessage ?: "Exposure could not be applied.")
+            try {
+                future.get()
+            } catch (e: Exception) {
+                // CameraX cancels an older exposure future when a newer slider value
+                // arrives. That is an expected superseded request, not a camera error.
+                if (e !is CancellationException && e.cause !is CancellationException) {
+                    onFailure(e.cause?.localizedMessage ?: "Exposure could not be applied.")
+                }
             }
         }, mainExecutor)
     }

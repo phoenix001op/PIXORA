@@ -81,7 +81,6 @@ class CameraController(context: Context) {
                 val previewBuilder = Preview.Builder()
                 val captureBuilder = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setCropAspectRatio(aspectRatio)
 
                 val activeInfo = selector.filter(cameraProvider.availableCameraInfos).firstOrNull()
                     ?: throw IllegalStateException("No compatible camera was found.")
@@ -94,7 +93,7 @@ class CameraController(context: Context) {
                 val preview = previewBuilder.build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
-                val capture = captureBuilder.build()
+                val capture = captureBuilder.build().also { it.setCropAspectRatio(aspectRatio) }
                 cameraProvider.unbindAll()
                 val bound = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                 provider = cameraProvider

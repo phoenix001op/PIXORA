@@ -5,7 +5,7 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current state: Stage 1 is complete. Stage 2 implementation is committed; physical-device validation remains pending. Stage 3 camera-control implementation is committed; the latest GitHub Actions build is pending and physical-device validation remains pending.
+- Current state: Stage 1 is complete. Stage 2 implementation is committed; physical-device validation remains pending. Stage 3 camera-control implementation and the automatic-mode restoration fix are committed; CI for the latest fix is running and physical-device validation remains pending.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.

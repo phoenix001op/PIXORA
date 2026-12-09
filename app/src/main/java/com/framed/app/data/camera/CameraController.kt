@@ -175,8 +175,9 @@ class CameraController(context: Context) {
 
     fun setZoom(ratio: Float, onFailure: (String) -> Unit = {}) {
         val active = camera ?: return
-        active.cameraControl.setZoomRatio(ratio).addListener({
-            try { active.cameraControl.setZoomRatio(ratio).get() }
+        val future = active.cameraControl.setZoomRatio(ratio)
+        future.addListener({
+            try { future.get() }
             catch (e: Exception) { onFailure(e.cause?.localizedMessage ?: "Zoom could not be applied.") }
         }, mainExecutor)
     }

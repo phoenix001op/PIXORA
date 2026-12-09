@@ -11,12 +11,12 @@
         android:required="false" />
 
     <application
-        android:name=".FramedApp"
+        android:name=".PixoraApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Framed">
+        android:theme="@style/Theme.Pixora">
 
         <activity
             android:name=".MainActivity"

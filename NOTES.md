@@ -5,7 +5,7 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current state: Stage 1 is complete. Stage 2 implementation is committed; physical-device validation remains pending. Stage 3 camera-control implementation and the automatic-mode restoration fix are committed; CI for the latest fix is running and physical-device validation remains pending.
+- Current state: Stage 1 is complete. Stage 2 implementation is committed; physical-device validation remains pending. Stage 3 camera-control implementation and the automatic-mode restoration fix are committed; the latest debug build passed in GitHub Actions (run 48340613347, source commit 25a758c); physical-device validation remains pending.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
@@ -85,7 +85,7 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 
 ## Stage 3 — Camera controls, aspect ratios, and manual controls
 
-**Status: Implemented in code; GitHub Actions debug build passed (run 48337531516); physical-device validation pending. Do not mark fully complete until the checklist below is tested.**
+**Status: Implemented in code; latest automatic-mode fix passed the GitHub Actions debug build (run 48340613347); physical-device validation pending. Do not mark fully complete until the checklist below is tested.**
 
 ### Landed implementation
 
@@ -187,4 +187,4 @@ Stage 2 and Stage 3 implementation code is present on `main`. Next, resolve any 
 ## Device test log
 
 - Stage 2: GitHub Actions debug build passed (run 48329700340); physical-device test still pending.
-- Stage 3: Implementation committed (camera controls, aspect ratios, capability-gated manual settings). GitHub Actions debug build passed on implementation commit 1dc9ed1051a963c395d8353ea93dd8d46add2e8d (run 48337531516); physical-device testing not yet performed.
+- Stage 3: Camera controls and capability-gated manual settings committed. Automatic-mode restoration and control reapplication fixes passed GitHub Actions run 48340613347 (commit 25a758cd83f81925623cc6d978947eacfdce3294); physical-device testing not yet performed.

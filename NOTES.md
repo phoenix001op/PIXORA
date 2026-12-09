@@ -1,0 +1,179 @@
+# PIXORA Development Notes
+
+This is the project handoff for the next development session. Read it before changing the app.
+
+## Current verified state
+
+- Repository: `phoenix001op/PIXORA`; default branch: `main`.
+- Current stage: Stage 1 scaffold only. Stages 2 and 3 are **not implemented**.
+- GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
+- Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
+- Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
+- Source root: `app/src/main/java/com/framed/app/`.
+- Camera screen is still a placeholder behind the permission gate. Edit, Gallery, and Settings are also placeholders.
+- `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
+- `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
+
+## Implementation rules
+
+1. Implement real functionality. Never show controls that do nothing or claim support the active camera does not have.
+2. Keep controller, ViewModel, preview UI, capture/storage, and controls in separate files.
+3. Make camera binding lifecycle-aware; release/unbind resources when leaving the camera screen.
+4. Handle permission denial, missing hardware, unsupported capabilities, capture errors, and storage errors.
+5. Keep photo processing local. Do not upload photos.
+6. Preserve PIXORA branding/theme and bottom navigation unless a necessary change is documented.
+7. Update this file and README stage statuses at the end of each stage.
+8. Run Gradle build and test on a physical Android device. Compilation alone is not a complete test.
+9. Do not mark a stage complete until its acceptance checklist passes.
+
+---
+
+## Stage 2 — Live CameraX preview and photo capture
+
+**Status: Not started.**
+
+### Goal
+
+Replace the Camera placeholder with a live rear/front camera preview and a working shutter. Save captured images to the device gallery using MediaStore.
+
+### Required work
+
+- Add compatible CameraX dependencies using the existing version catalog at `gradle/libs.versions.toml`. Use one consistent version for `camera-core`, `camera-camera2`, `camera-lifecycle`, and `camera-view`; check for existing aliases before adding duplicates.
+- Add a data layer under `data/camera/`:
+  - Camera controller/manager that obtains `ProcessCameraProvider`.
+  - Bind `Preview` and `ImageCapture` to the current `LifecycleOwner`.
+  - Support front/back lens selection, handling a missing lens gracefully.
+  - Avoid binding on every Compose recomposition. Unbind safely before rebinding.
+  - Keep UI state out of the controller; expose state/results/errors to the presentation layer.
+- Add a camera ViewModel under `ui/camera/` to track loading/ready/error state, selected lens, capture progress, and one-shot capture success/failure events.
+- Implement `CameraScreen.kt` with a real CameraX preview, e.g. `PreviewView` hosted by Compose `AndroidView` with lifecycle-safe setup.
+- Ensure the preview is not stretched. Add a shutter button, progress state, and duplicate-capture protection.
+- Save images through `MediaStore.Images`:
+  - Use a valid display name and `image/jpeg` MIME type.
+  - Android 10+ (API 29+) should use scoped-storage MediaStore insertion and clear `IS_PENDING` after a successful write.
+  - Android 8–9 (API 26–28) shared-gallery writes may require legacy storage permission; request it only on those OS versions and only if needed by the chosen implementation.
+  - Delete a partially-created MediaStore row if writing fails.
+  - Return the final content URI and only report success after the write completes.
+- Keep the existing runtime camera permission explanation/gate; refresh permission state after returning from system settings or a permission prompt.
+- Handle camera provider initialization failure, no camera hardware, camera-in-use errors, capture failures, and save failures.
+- Release camera resources on leaving Camera and rebind safely on return.
+
+### Suggested file layout
+
+```
+data/camera/CameraController.kt
+data/camera/MediaStorePhotoSaver.kt
+ui/camera/CameraViewModel.kt
+ui/camera/CameraScreen.kt
+ui/camera/CameraUiState.kt
+```
+
+Adapt names to the existing architecture, but keep responsibilities separate.
+
+### Stage 2 acceptance checklist
+
+- [ ] Camera permission flow works; denial does not crash the app.
+- [ ] Live preview appears on a physical Android device.
+- [ ] Front/back switching works when both lenses exist.
+- [ ] Shutter captures a real still image.
+- [ ] Saved photo appears in the device gallery and opens from its content URI.
+- [ ] Capture/save errors are visible and recoverable.
+- [ ] Leaving/reopening Camera does not leak or duplicate camera bindings.
+- [ ] Devices without a camera show a graceful unavailable state.
+- [ ] `./gradlew assembleDebug` succeeds.
+- [ ] Physical-device test result is recorded below.
+
+---
+
+## Stage 3 — Camera controls, aspect ratios, and manual controls
+
+**Status: Not started. Depends on Stage 2.**
+
+### Goal
+
+Add useful controls that genuinely affect preview/capture. Only show controls supported by the active camera.
+
+### Required controls
+
+1. **Aspect ratios**
+   - Offer common composition ratios (at least 4:3, 16:9, and 1:1 where feasible).
+   - Apply the selected ratio consistently to preview framing and captured output. Do not show a decorative crop frame while silently saving a different composition.
+   - If CameraX cannot guarantee an exact ratio on a device, document that and implement a real crop/output strategy rather than claiming exact support.
+   - Preserve selection across lens changes where possible.
+
+2. **Flash**
+   - Read flash availability from the active camera.
+   - Offer Off / Auto / On only when supported by the active capture use case.
+   - Hide or disable flash when unavailable. Do not confuse torch (continuous light) with flash.
+
+3. **Zoom**
+   - Use CameraX `CameraControl.setZoomRatio` or linear zoom.
+   - Read min/max values from the active `ZoomState`.
+   - Keep slider/discrete values within the actual supported range and synchronize UI with camera state.
+
+4. **Tap-to-focus / metering**
+   - Convert preview touch coordinates with CameraX `MeteringPointFactory`.
+   - Use `FocusMeteringAction`; show a brief focus indicator.
+   - Handle unsupported or failed metering safely.
+
+5. **Exposure compensation**
+   - Read the active camera's `ExposureState` range and step.
+   - Show the control only if the supported range is non-zero.
+   - Map UI values to valid indices and apply with `CameraControl.setExposureCompensationIndex`.
+   - Clamp/reset when switching to a camera with a different range.
+
+6. **Manual controls using Camera2 interop (capability-gated)**
+   - Inspect actual `CameraCharacteristics` for the active camera before displaying manual settings.
+   - For manual ISO and shutter/exposure time, check `REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR`, `SENSOR_INFO_SENSITIVITY_RANGE`, `SENSOR_INFO_EXPOSURE_TIME_RANGE`, and AE support.
+   - For manual focus distance, check `LENS_INFO_MINIMUM_FOCUS_DISTANCE`; absent/zero support means do not offer manual focus distance.
+   - Use Camera2 interop only when supported and verify values actually apply. Restore auto exposure/focus when returning to automatic mode.
+   - Camera2 interop may require rebuilding/rebinding a CameraX use case with updated `Camera2Interop.Extender`; do not assume modifying an extender after binding changes the active session.
+   - If manual sensor controls are unavailable, keep automatic mode and explain that the device does not support that control. Never add fake sliders or silently ignore input.
+   - Keep advanced controls collapsible/optional.
+
+### Suggested design
+
+Separate capability discovery from Compose UI. A camera-capabilities model/repository should expose supported flags and ranges; the ViewModel exposes UI state; the screen renders only available controls. Refresh capabilities when switching lenses.
+
+### Stage 3 acceptance checklist
+
+- [ ] Aspect ratio visibly changes composition and saved-output behavior is consistent/documented.
+- [ ] Flash options match device support and work during capture.
+- [ ] Zoom range comes from the active camera and changes preview.
+- [ ] Tap-to-focus works where supported and fails safely otherwise.
+- [ ] Exposure compensation uses the real supported range/step.
+- [ ] Manual ISO, shutter, and focus controls appear only when supported and affect actual capture.
+- [ ] Lens switching refreshes capabilities and clamps/resets invalid settings.
+- [ ] Automatic mode can be restored reliably.
+- [ ] Unsupported features are hidden or clearly disabled; no fake controls.
+- [ ] `./gradlew assembleDebug` succeeds.
+- [ ] Physical-device test result is recorded below.
+
+---
+
+## Build and test
+
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+macOS/Linux:
+
+```bash
+./gradlew assembleDebug
+```
+
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+CI can verify compilation, but CameraX behavior, permissions, lens switching, focus, camera characteristics, and MediaStore saving must be tested on physical devices. Emulator results alone do not validate all Stage 3 capabilities.
+
+## Session handoff
+
+Implement Stage 2 first, test and commit it, then implement Stage 3 on top of the working camera. Do not begin Stage 4 until both acceptance checklists pass. Never mark work complete based only on generated code or a successful compile.
+
+## Device test log
+
+- Stage 2: Not tested yet.
+- Stage 3: Not tested yet.

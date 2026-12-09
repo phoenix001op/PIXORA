@@ -5,7 +5,7 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current state: Stage 1 is complete; Stage 2 camera implementation is committed and its GitHub Actions debug build passed. Physical-device camera testing is still pending. Stage 3 is not implemented.
+- Current state: Stage 1 is complete. Stage 2 implementation is committed; physical-device validation remains pending. Stage 3 camera-control implementation is committed; the latest GitHub Actions build is pending and physical-device validation remains pending.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
@@ -85,7 +85,20 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 
 ## Stage 3 — Camera controls, aspect ratios, and manual controls
 
-**Status: Not started. Depends on Stage 2.**
+**Status: Implemented in code; CI validation pending; physical-device validation pending. Do not mark complete until the checklist below is tested.**
+
+### Landed implementation
+
+- Camera screen now exposes 4:3, 16:9, and 1:1 composition choices. The selected ratio is passed to ImageCapture crop output; the preview is presented in a matching ratio container.
+- Flash Off / Auto / On is shown only when the active CameraX camera reports a flash unit.
+- Zoom slider uses the active camera's reported zoom range and applies CameraControl zoom.
+- Exposure compensation is shown only for a non-zero supported range and applies valid compensation indices.
+- Preview taps create CameraX metering points and submit focus/metering actions; failures are surfaced in the preview status.
+- Advanced manual settings are capability-gated using Camera2 characteristics. ISO and exposure-time controls use the reported ranges; manual focus distance is shown only when a positive minimum-focus-distance capability exists. Settings are applied by rebuilding the bound use cases with Camera2 interop options. Automatic mode rebinds without manual overrides.
+- Camera capabilities are refreshed after lens changes. Unsupported flash/manual settings are hidden or remain in automatic mode.
+- Camera state and use-case ownership remain in CameraController and CameraScreen; no photo uploads were introduced.
+
+**Implementation caveats:** CameraX's crop API is applied to the still-capture use case. Physical testing is required to confirm that preview framing and saved output match on each tested device. Manual sensor support varies by device and may be absent.
 
 ### Goal
 
@@ -169,9 +182,9 @@ CI can verify compilation, but CameraX behavior, permissions, lens switching, fo
 
 ## Session handoff
 
-Implement Stage 2 first, test and commit it, then implement Stage 3 on top of the working camera. Do not begin Stage 4 until both acceptance checklists pass. Never mark work complete based only on generated code or a successful compile.
+Stage 2 and Stage 3 implementation code is present on `main`. Next, resolve any CI failures, build the debug APK, and complete the Stage 2 and Stage 3 physical-device acceptance checklists. Test both rear and front cameras where available, including ratio/crop consistency, flash, zoom, focus, exposure, manual sensor support, lens switching, auto-mode restoration, and gallery saving. Do not begin Stage 4 until both acceptance checklists pass. Never mark work complete based only on generated code or a successful compile.
 
 ## Device test log
 
 - Stage 2: GitHub Actions debug build passed (run 48329700340); physical-device test still pending.
-- Stage 3: Not tested yet.
+- Stage 3: Implementation committed (camera controls, aspect ratios, capability-gated manual settings). CI build for the latest commit is pending; physical-device testing not yet performed.

@@ -92,7 +92,7 @@ class CameraController(context: Context) {
 
     fun takePhoto(
         onSaved: (Uri) -> Unit,
-        onError: (String) -> Unit,
+        onFailure: (String) -> Unit,
     ) {
         val capture = imageCapture
         if (capture == null) {

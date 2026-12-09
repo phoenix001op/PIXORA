@@ -165,12 +165,17 @@ private fun LiveCameraScreen() {
                 controller.setFlashMode(flashMode)
 
                 if (!manualSettings.enabled) {
-                    val requestedExposure = if (restoreAutoExposureOnReady) 0f else exposure
+                    val restoringAuto = restoreAutoExposureOnReady
+                    val requestedExposure = if (restoringAuto) 0f else exposure
                     val restoredExposure = requestedExposure.coerceIn(
                         caps.exposureMin.toFloat(), caps.exposureMax.toFloat()
                     )
                     exposure = restoredExposure
-                    controller.setExposure(restoredExposure.roundToInt()) { message -> statusMessage = message }
+                    // A freshly bound CameraX camera starts at 0 EV. Avoid issuing a
+                    // competing exposure request while returning from manual AE-off mode.
+                    if (!restoringAuto && restoredExposure.roundToInt() != 0) {
+                        controller.setExposure(restoredExposure.roundToInt()) { message -> statusMessage = message }
+                    }
                 }
                 restoreAutoExposureOnReady = false
 

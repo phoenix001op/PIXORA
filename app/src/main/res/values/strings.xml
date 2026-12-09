@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FRAMED</string>
+    <string name="app_name">PIXORA</string>
 
     <string name="nav_camera">Camera</string>
     <string name="nav_edit">Edit</string>
@@ -8,7 +8,7 @@
     <string name="nav_settings">Settings</string>
 
     <string name="permission_camera_title">Camera access</string>
-    <string name="permission_camera_rationale">FRAMED needs the camera to show the live preview and take photos. Everything is processed on your device and nothing is uploaded.</string>
+    <string name="permission_camera_rationale">PIXORA needs the camera to show the live preview and take photos. Everything is processed on your device and nothing is uploaded.</string>
     <string name="permission_camera_denied_permanent">Camera access is turned off. Open app settings and allow the Camera permission to continue.</string>
     <string name="permission_allow">Allow camera</string>
     <string name="permission_open_settings">Open settings</string>

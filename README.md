@@ -2,7 +2,7 @@
 
 A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
-**Status: Stage 1 of 10 complete.** The current scaffold compiles in GitHub Actions; Stages 2 and 3 are planned and are not implemented yet. A successful scaffold build does not mean the camera features are working.
+**Status: Stage 1 complete; Stage 2 and Stage 3 implementations committed.** Stage 2 and Stage 3 still require physical-device validation; the latest Stage 3 CI build is pending. A successful compile does not prove camera behavior on a device.
 
 ## Requirements
 
@@ -51,8 +51,8 @@ navigation/  Destination, PixoraRoot
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Project, architecture, theme, navigation | Done |
-| 2 | Live CameraX preview and capture | Implemented (CI build passed; device test pending) |
-| 3 | Camera controls, aspect ratios, manual controls | Planned (after Stage 2) |
+| 2 | Live CameraX preview and capture | Implemented (physical-device validation pending) |
+| 3 | Camera controls, aspect ratios, manual controls | Implemented in code (CI and physical-device validation pending) |
 | 4 | AI composition, subject detection and tracking | Planned |
 | 5 | Film presets and image processing | Planned |
 | 6 | Photo editor | Planned |
@@ -61,7 +61,7 @@ navigation/  Destination, PixoraRoot
 | 9 | Settings and performance mode | Planned |
 | 10 | Testing, fixes, APKs | Planned |
 
-See [NOTES.md](NOTES.md) for the detailed Stage 2 and Stage 3 implementation requirements, acceptance checklists, and handoff instructions.
+See [NOTES.md](NOTES.md) for the Stage 2 and Stage 3 implementation details, acceptance checklists, device-test requirements, and handoff instructions.
 
 Sections not yet built show a "built in Stage N" pane. These are removed as each stage lands.
 

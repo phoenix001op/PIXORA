@@ -1,6 +1,6 @@
 # PIXORA
 
-A native Android photography app (repository name: PIXORA). Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
+A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
 **Status: Stage 1 of 10 complete** (project scaffold, theme, navigation, camera permission flow).
 
@@ -33,7 +33,7 @@ keyPassword=...
 
 ## Architecture
 
-MVVM + Clean Architecture, package `com.pixora.app`:
+MVVM + Clean Architecture, package `com.framed.app`:
 
 ```
 data/        camera, database, preferences, repository      (Stages 2, 8, 9)

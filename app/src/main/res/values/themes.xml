@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Window-level theme only; all in-app styling is Compose Material 3. -->
-    <style name="Theme.Framed" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/framed_black</item>
+    <style name="Theme.Pixora" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pixora_black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

@@ -51,7 +51,7 @@ navigation/  Destination, PixoraRoot
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Project, architecture, theme, navigation | Done |
-| 2 | Live CameraX preview and capture | Next |
+| 2 | Live CameraX preview and capture | Implemented (CI build passed; device test pending) |
 | 3 | Camera controls, aspect ratios, manual controls | Planned (after Stage 2) |
 | 4 | AI composition, subject detection and tracking | Planned |
 | 5 | Film presets and image processing | Planned |

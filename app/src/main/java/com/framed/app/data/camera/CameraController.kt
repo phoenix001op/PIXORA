@@ -96,7 +96,7 @@ class CameraController(context: Context) {
     ) {
         val capture = imageCapture
         if (capture == null) {
-            onError("Camera is not ready yet.")
+            onFailure("Camera is not ready yet.")
             return
         }
 
@@ -124,7 +124,7 @@ class CameraController(context: Context) {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     val savedUri = output.savedUri
                     if (savedUri == null) {
-                        onError("The camera finished but did not return a photo location.")
+                        onFailure("The camera finished but did not return a photo location.")
                         return
                     }
                     try {
@@ -137,12 +137,12 @@ class CameraController(context: Context) {
                         onSaved(savedUri)
                     } catch (exception: Exception) {
                         resolver.delete(savedUri, null, null)
-                        onError(exception.localizedMessage ?: "Could not finish saving the photo.")
+                        onFailure(exception.localizedMessage ?: "Could not finish saving the photo.")
                     }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
-                    onError(exception.localizedMessage ?: "Photo capture failed. Please try again.")
+                    onFailure(exception.localizedMessage ?: "Photo capture failed. Please try again.")
                 }
             },
         )

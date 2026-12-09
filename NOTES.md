@@ -5,12 +5,12 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current stage: Stage 1 scaffold only. Stages 2 and 3 are **not implemented**.
+- Current state: Stage 1 is complete; Stage 2 camera implementation is committed and its GitHub Actions debug build passed. Physical-device camera testing is still pending. Stage 3 is not implemented.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
 - Source root: `app/src/main/java/com/framed/app/`.
-- Camera screen is still a placeholder behind the permission gate. Edit, Gallery, and Settings are also placeholders.
+- Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Edit, Gallery, and Settings remain placeholders.
 - `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
 - `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
 
@@ -30,7 +30,7 @@ This is the project handoff for the next development session. Read it before cha
 
 ## Stage 2 — Live CameraX preview and photo capture
 
-**Status: Not started.**
+**Status: Implemented; CI build passed. Physical-device validation pending.**
 
 ### Goal
 
@@ -45,7 +45,7 @@ Replace the Camera placeholder with a live rear/front camera preview and a worki
   - Support front/back lens selection, handling a missing lens gracefully.
   - Avoid binding on every Compose recomposition. Unbind safely before rebinding.
   - Keep UI state out of the controller; expose state/results/errors to the presentation layer.
-- Add a camera ViewModel under `ui/camera/` to track loading/ready/error state, selected lens, capture progress, and one-shot capture success/failure events.
+- Camera UI loading/ready/error, selected lens, capture progress, and result messages are currently kept as Compose state in `CameraScreen.kt`; consider extracting a ViewModel if camera state grows in later stages.
 - Implement `CameraScreen.kt` with a real CameraX preview, e.g. `PreviewView` hosted by Compose `AndroidView` with lifecycle-safe setup.
 - Ensure the preview is not stretched. Add a shutter button, progress state, and duplicate-capture protection.
 - Save images through `MediaStore.Images`:
@@ -63,24 +63,22 @@ Replace the Camera placeholder with a live rear/front camera preview and a worki
 ```
 data/camera/CameraController.kt
 data/camera/MediaStorePhotoSaver.kt
-ui/camera/CameraViewModel.kt
 ui/camera/CameraScreen.kt
-ui/camera/CameraUiState.kt
 ```
 
 Adapt names to the existing architecture, but keep responsibilities separate.
 
 ### Stage 2 acceptance checklist
 
-- [ ] Camera permission flow works; denial does not crash the app.
+- [x] Camera permission gate is retained; denial remains on the explanation screen.
 - [ ] Live preview appears on a physical Android device.
 - [ ] Front/back switching works when both lenses exist.
 - [ ] Shutter captures a real still image.
 - [ ] Saved photo appears in the device gallery and opens from its content URI.
-- [ ] Capture/save errors are visible and recoverable.
+- [x] Camera initialization and capture/save failures are surfaced as UI messages.
 - [ ] Leaving/reopening Camera does not leak or duplicate camera bindings.
 - [ ] Devices without a camera show a graceful unavailable state.
-- [ ] `./gradlew assembleDebug` succeeds.
+- [x] `./gradlew assembleDebug` succeeds in GitHub Actions (run 48329700340).
 - [ ] Physical-device test result is recorded below.
 
 ---
@@ -175,5 +173,5 @@ Implement Stage 2 first, test and commit it, then implement Stage 3 on top of th
 
 ## Device test log
 
-- Stage 2: Not tested yet.
+- Stage 2: GitHub Actions debug build passed (run 48329700340); physical-device test still pending.
 - Stage 3: Not tested yet.

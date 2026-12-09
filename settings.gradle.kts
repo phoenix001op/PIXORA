@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FRAMED"
+rootProject.name = "PIXORA"
 include(":app")

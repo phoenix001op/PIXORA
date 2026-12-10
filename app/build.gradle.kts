@@ -96,7 +96,7 @@ dependencies {
 
     // Stage 4: on-device face and object detection (models are bundled, no network needed).
     implementation(libs.mlkit.face.detection)
-    implementation(libs.mlkit.object.detection)
+    implementation(libs.mlkit.objectdetection)
 
     // Unit tests for the pure composition / tracking logic in ai/.
     testImplementation(libs.junit)

@@ -5,7 +5,7 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current state: Stage 1 is complete. Stage 2 implementation is committed; physical-device validation remains pending. Stage 3 camera-control implementation and the automatic-mode restoration fix are committed; the latest debug build passed in GitHub Actions (run 48340613347, source commit 25a758c); physical-device validation remains pending.
+- Current state: Stage 1 is complete. Stage 2 and Stage 3 are implemented in code and the latest debug build passes in GitHub Actions (run 48497535301, commit 3bc1b4a, includes the aspect-ratio fix and Step B fixes in the development log below). **No physical-device testing has been done for Stage 2 or Stage 3**, so neither stage is complete. See "Next steps for the next developer/AI" below.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
@@ -108,11 +108,11 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 
 ## Stage 3 — Camera controls, aspect ratios, and manual controls
 
-**Status: Implemented in code; latest automatic-mode fix passed the GitHub Actions debug build (run 48340613347); physical-device validation pending. Do not mark fully complete until the checklist below is tested.**
+**Status: Implemented in code; CI build passes (run 48497535301); physical-device validation pending. Do not mark complete until the checklist below is tested on a device.**
 
 ### Landed implementation
 
-- Camera screen now exposes 4:3, 16:9, and 1:1 composition choices. The selected ratio is passed to ImageCapture crop output; the preview is presented in a matching ratio container.
+- Camera screen exposes 4:3, 16:9, and 1:1 composition choices. Preview and ImageCapture share one CameraX `ViewPort` and the preview frame has the same ratio (see Step A).
 - Flash Off / Auto / On is shown only when the active CameraX camera reports a flash unit.
 - Zoom slider uses the active camera's reported zoom range and applies CameraControl zoom.
 - Exposure compensation is shown only for a non-zero supported range and applies valid compensation indices.
@@ -121,7 +121,7 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 - Camera capabilities are refreshed after lens changes. Unsupported flash/manual settings are hidden or remain in automatic mode.
 - Camera state and use-case ownership remain in CameraController and CameraScreen; no photo uploads were introduced.
 
-**Implementation caveats:** CameraX's crop API is applied to the still-capture use case. Physical testing is required to confirm that preview framing and saved output match on each tested device. Manual sensor support varies by device and may be absent.
+**Implementation caveats:** The ViewPort crop is applied to both use cases. Physical testing is required to confirm that preview framing and saved output match on each tested device. Manual sensor support varies by device and may be absent.
 
 ### Goal
 
@@ -180,8 +180,18 @@ Separate capability discovery from Compose UI. A camera-capabilities model/repos
 - [ ] Lens switching refreshes capabilities and clamps/resets invalid settings.
 - [ ] Automatic mode can be restored reliably.
 - [ ] Unsupported features are hidden or clearly disabled; no fake controls.
-- [ ] `./gradlew assembleDebug` succeeds.
+- [x] `./gradlew assembleDebug` succeeds in GitHub Actions (run 48497535301).
 - [ ] Physical-device test result is recorded below.
+
+---
+
+## Next steps for the next developer/AI
+
+1. Install the CI debug APK (Actions run → artifact `PIXORA-debug-APK`) on a physical phone and walk both checklists. Record results in the device test log below (device model, Android version, rear/front, pass/fail per item).
+2. Aspect ratio: for 4:3, 16:9 and 1:1 on rear and front, compare the preview frame with the saved photo in the gallery (same framing? same shape?). If they differ on a device, document it here and adjust the `ViewPort`/stream choice in `CameraController.bind`.
+3. Manual mode: take a photo with Manual enabled; the status line shows `file EXIF ISO … · 1/… s`. Confirm it matches the sliders. A mismatch means Camera2 interop options are not reaching still capture on that device.
+4. Known gaps (not bugs, not done): no pinch-to-zoom; no front-camera screen flash (flash row is hidden when the camera has no flash unit); manual changes need *Apply* and briefly restart the preview; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist.
+5. Do not start Stage 4 until both checklists pass on a device.
 
 ---
 
@@ -205,9 +215,9 @@ CI can verify compilation, but CameraX behavior, permissions, lens switching, fo
 
 ## Session handoff
 
-Stage 2 and Stage 3 implementation code is present on `main`. Next, resolve any CI failures, build the debug APK, and complete the Stage 2 and Stage 3 physical-device acceptance checklists. Test both rear and front cameras where available, including ratio/crop consistency, flash, zoom, focus, exposure, manual sensor support, lens switching, auto-mode restoration, and gallery saving. Do not begin Stage 4 until both acceptance checklists pass. Never mark work complete based only on generated code or a successful compile.
+Stage 2 and Stage 3 implementation code is present on `main` and CI builds pass. Next, complete the Stage 2 and Stage 3 physical-device acceptance checklists. Test both rear and front cameras where available, including ratio/crop consistency, flash, zoom, focus, exposure, manual sensor support, lens switching, auto-mode restoration, and gallery saving. Do not begin Stage 4 until both acceptance checklists pass. Never mark work complete based only on generated code or a successful compile.
 
 ## Device test log
 
 - Stage 2: GitHub Actions debug build passed (run 48329700340); physical-device test still pending.
-- Stage 3: Camera controls and capability-gated manual settings committed. Automatic-mode restoration and control reapplication fixes passed GitHub Actions run 48340613347 (commit 25a758cd83f81925623cc6d978947eacfdce3294); physical-device testing not yet performed.
+- Stage 3: Camera controls and capability-gated manual settings committed. Latest CI build passed (run 48497535301, commit 3bc1b4a). Physical-device testing not yet performed.

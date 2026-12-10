@@ -5,7 +5,7 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current state: **Stages 1, 2 and 3 are complete** (Stage 2 and 3 validated on a physical phone by the owner on 2026-12-10; device model not recorded). Latest CI debug build passes. Stage 4 (AI composition, subject detection and tracking) is not started and has no detailed spec in this file yet.
+- Current state: **Stages 1, 2 and 3 are complete** (Stage 2 and 3 validated on a physical phone by the owner on 2026-12-10; device model not recorded). **Stage 4 is implemented (Steps E to H) and CI passes (unit tests + debug APK), but it has never run on a phone, so it is NOT marked complete.** The owner must run the "Stage 4 device test script" below.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
@@ -243,16 +243,17 @@ All items above were reported as passing on a physical phone by the owner on 202
 
 ## Next steps for the next developer/AI
 
-1. Stages 1–3 are done. Before starting Stage 4, add a Stage 4 section to this file (goal, required work, acceptance checklist) and agree it with the owner; README only says "AI composition, subject detection and tracking" (ML Kit face/object detection are already declared in `gradle/libs.versions.toml`).
-2. Known gaps carried over (not bugs): no front-camera screen flash; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds detection overlays and more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist; the no-camera-hardware message is untested.
-3. Optional: record the test phone's model and Android version in the device test log.
-4. Keep the rules: no fake features, update this file after each step, CI must pass (`assembleDebug`), and read the annotations on a failed CI run for compile errors.
+1. **Stage 4 needs the owner's device test** (script above). Do not mark it complete or start Stage 5 as "done" work on top of unverified Stage 4 assumptions; Stage 5 (presets and image processing) does not depend on the camera overlays, so it may be started in parallel if the owner asks.
+2. If the device test finds offset/mirrored boxes, the three assumptions to check first are listed in Step G; fix `FrameGeometry`/`SubjectAnalyzer` with a failing unit test first.
+3. Known gaps carried over (not bugs): no front-camera screen flash; camera UI state still lives in `CameraScreen.kt` (detection state was kept out of it by `DetectionHub`, but a ViewModel extraction is still worthwhile before Stage 5/9 add more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist; the no-camera-hardware message is untested; the 3-use-case fallback (`supportsAnalysis = false`) is untested because the owner's phone binds all three.
+4. Optional: record the test phone's model and Android version in the device test log.
+5. Keep the rules: no fake features, update this file after each step, CI must pass (`testDebugUnitTest assembleDebug`), and read the annotations on a failed CI run for compile errors: `gh api repos/phoenix001op/PIXORA/check-runs/<job id>/annotations`. Gradle Kotlin DSL catalog aliases cannot contain Kotlin keywords as a segment (`object`, `class`, `in`, ...): that broke run 48505162897.
 
 ---
 
 ## Stage 4 — Composition aids, subject detection and tracking
 
-**Status: In progress. Not complete until the checklist below passes on a physical device.**
+**Status: Implemented (Steps E to H). CI passing (run 48506332612: 44 unit tests + `assembleDebug`). Waiting for physical-device validation; not complete until the device items below are ticked.**
 
 ### Scope decision
 README only said "AI composition, subject detection and tracking". The owner asked to "complete stage 4" without choosing options, so the agreed default scope is all four parts below. Everything must be real, on-device and genuinely working; nothing is mocked.
@@ -279,8 +280,33 @@ README only said "AI composition, subject detection and tracking". The owner ask
 - [ ] Composition hints appear only when a subject is detected and match what is on screen.
 - [ ] Turning every detection feature off stops analysis (no boxes, no hints, no CPU use).
 - [ ] Photo capture, zoom, focus, ratios and manual mode from Stage 2/3 still work with detection on.
-- [ ] `./gradlew assembleDebug` and unit tests succeed in GitHub Actions.
+- [x] `./gradlew assembleDebug` and unit tests succeed in GitHub Actions. (run 48506332612, commit f566c6f)
 - [ ] Physical-device test result is recorded in the device test log.
+
+### Stage 4 device test script (owner)
+
+Install the latest debug APK from the GitHub Actions run (artifact `PIXORA-debug-APK`), open Camera, tap the Tune button (top right) to open Advanced.
+
+1. **Grid:** switch Grid on. Lines should split the preview into thirds. Cycle 4:3 / 16:9 / 1:1 with the ratio pill; the lines must stay at 1/3 and 2/3 of the visible frame each time.
+2. **Level:** switch Level on, hold the phone upright and tilt it. The line should tilt against you and turn green near level. Lay the phone flat: a message should replace the line.
+3. **Faces:** switch Faces on, point at a person (or a photo of a face). A white box should sit on the face. Check it lines up at all three ratios, then repeat with the front camera (the box must not be mirrored the wrong way: move your head left and the box should move left on screen).
+4. **Objects:** switch Objects on, point at a mug, phone or book on a plain table. An amber box should appear on prominent objects. It will miss some things; that is a model limit, not a bug. Tell me which common objects it never finds.
+5. **Track:** tap a box. It turns green and "Tracking · tap to stop" appears. Move the phone or the object slowly: the box should follow. Cover the object: the box dims ("out of view"), then "Subject lost" appears after about 1.5 s.
+6. **Focus follows:** while tracking something at a different distance from the centre, the focus on it should stay sharp as it moves. If you cannot tell, say so; this is hard to see on a phone with a very deep depth of field.
+7. **Hints:** switch Composition hints on with a subject in view. Put the subject far left, far right, very small, filling the frame, and cut off by an edge. The text should match each case ("Move slightly to the left.", "Try a wider composition.", "Subject is small. Move closer or zoom in.", "Subject is cut off on the left…"). No subject must mean no hint. Hints should not flicker.
+8. **Off means off:** switch Faces, Objects and Hints off. All boxes and chips disappear. Phone should stop warming from detection.
+9. **No regressions:** with Faces and Objects on, take photos; use pinch zoom, tap-to-focus on empty space, exposure, flash, Manual mode and all three ratios; switch front/back. Everything from Stage 3 must still work.
+10. **Heat / speed:** leave detection on for 2 minutes. Note whether the preview stays smooth and the phone gets noticeably warm.
+
+Record the result (pass/fail per item, phone model, Android version) in the Device test log below and tick the checklist items. Report offsets or mirroring exactly (e.g. "front camera, portrait, box is vertically flipped") so the fix can start from a failing unit test in `FrameGeometryTest`.
+
+### Stage 4 known limits (state these honestly in any UI or docs)
+
+- The base ML Kit object detector outlines a few prominent objects and does not name them; it is not a person/pet/vehicle recogniser. People are found through the face detector only (no body detection).
+- "Tracking" follows a box on screen and re-aims CameraX focus/metering at it. It is not hardware subject-lock autofocus.
+- Horizon help is the accelerometer level. There is no image-based horizon detection.
+- Hint thresholds are heuristics (see Step F). They are tuned by reasoning, not by data; expect to adjust them after device testing.
+- Toggles are in memory; Settings (Stage 9) will persist them and add the performance-mode interval for `SubjectAnalyzer.minIntervalMs`.
 
 ---
 
@@ -304,9 +330,10 @@ CI can verify compilation, but CameraX behavior, permissions, lens switching, fo
 
 ## Session handoff
 
-Stage 2 and Stage 3 implementation code is present on `main` and CI builds pass. Next, complete the Stage 2 and Stage 3 physical-device acceptance checklists. Test both rear and front cameras where available, including ratio/crop consistency, flash, zoom, focus, exposure, manual sensor support, lens switching, auto-mode restoration, and gallery saving. Do not begin Stage 4 until both acceptance checklists pass. Never mark work complete based only on generated code or a successful compile.
+Stages 1 to 3 are done and device-validated. Stage 4 code (Steps E to H) is on `main`, CI is green, and the 44 pure-logic tests pass, but no Stage 4 behaviour has been seen on a phone. Next session: read the "Stage 4 device test script", ask the owner for results, fix whatever fails, then tick the checklist and mark Stage 4 complete in README. Never mark work complete based only on generated code or a successful compile.
 
 ## Device test log
 
 - Stage 2: GitHub Actions debug build passed; on 2026-12-10 the owner reported on a physical phone that Stage 2 (preview, capture, gallery saving, lens switching) works perfectly. Device model and Android version were not recorded; add them if known.
 - Stage 3: on 2026-12-10 the owner reported all Stage 3 checklist items passing on a physical phone (ratios, flash, zoom/pinch, tap-to-focus, exposure, manual ISO/shutter/focus, lens switching, auto restore). Device model and Android version not recorded.
+- Stage 4: implemented in Steps E to H; CI passed (run 48506332612). **Not yet tested on a device.** Results go here after the owner runs the Stage 4 device test script.

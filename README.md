@@ -2,7 +2,7 @@
 
 A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
-**Status: Stages 1, 2 and 3 complete.** Stages 2 and 3 (CameraX preview and capture; aspect ratios, flash, pinch zoom, tap-to-focus, exposure and capability-gated manual controls) were reported working on a physical phone by the owner on 2026-12-10. Stage 4 has not been started. See [NOTES.md](NOTES.md) for the development log and next steps.
+**Status: Stages 1, 2 and 3 complete; Stage 4 implemented, waiting for device testing.** Stages 2 and 3 (CameraX preview and capture; aspect ratios, flash, pinch zoom, tap-to-focus, exposure and capability-gated manual controls) were reported working on a physical phone by the owner on 2026-12-10. Stage 4 (rule-of-thirds grid, level, on-device face and object detection, tap-to-track with focus following, composition hints) builds and its logic is unit-tested in CI, but it has not been run on a phone yet, so it is not marked complete. See [NOTES.md](NOTES.md) for the development log, the Stage 4 device test script and next steps.
 
 ## Requirements
 
@@ -51,9 +51,9 @@ navigation/  Destination, PixoraRoot
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Project, architecture, theme, navigation | Done |
-| 2 | Live CameraX preview and capture | Implemented (physical-device validation pending) |
+| 2 | Live CameraX preview and capture | Done (device tested) |
 | 3 | Camera controls, aspect ratios, manual controls | Done (device tested) |
-| 4 | AI composition, subject detection and tracking | Planned |
+| 4 | AI composition, subject detection and tracking | Implemented, CI passing; device validation pending |
 | 5 | Film presets and image processing | Planned |
 | 6 | Photo editor | Planned |
 | 7 | Frames and date stamps | Planned |
@@ -61,10 +61,10 @@ navigation/  Destination, PixoraRoot
 | 9 | Settings and performance mode | Planned |
 | 10 | Testing, fixes, APKs | Planned |
 
-See [NOTES.md](NOTES.md) for the Stage 2 and Stage 3 implementation details, acceptance checklists, device-test requirements, and handoff instructions.
+See [NOTES.md](NOTES.md) for the Stage 2, 3 and 4 implementation details, acceptance checklists, device-test requirements, and handoff instructions.
 
 Sections not yet built show a "built in Stage N" pane. These are removed as each stage lands.
 
 ## Privacy
 
-The intended camera and editing workflow is on-device. Photos should not be uploaded. No analytics or tracking. Any future feature needing internet access must be documented here.
+The camera, face/object detection and editing workflow is on-device: ML Kit models are bundled in the app, analysis frames are never stored or uploaded, and detection only runs while a detection switch is on. No analytics or tracking. Any future feature needing internet access must be documented here.

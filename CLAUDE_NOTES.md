@@ -1,24 +1,22 @@
 # PIXORA Project Handoff
 
-Read [NOTES.md](NOTES.md) first. It is the current source of truth for project status, detailed Stage 2 implementation, verification results, and the Stage 3 plan.
+Read [NOTES.md](NOTES.md) first. It is the current source of truth: status, development log (newest first, one entry per step), acceptance checklists, device test scripts and known limits. Update it after every step.
 
 ## Current status
 
-- Stage 1: complete.
-- Stage 2: CameraX preview, front/back switching, still capture, MediaStore gallery saving, permission handling, and lifecycle cleanup are implemented.
-- Stage 3: aspect ratios (shared ViewPort), flash, zoom, tap-to-focus, exposure compensation and capability-gated manual ISO/shutter/focus are implemented.
-- Latest GitHub Actions debug build: passed (run [48497535301](https://github.com/phoenix001op/PIXORA/actions/runs/48497535301), commit `3bc1b4a`).
-- Stages 2 and 3 were reported working on a physical phone by the owner (2026-12-10). Stages 1–3 are complete.
+- Stages 1, 2 and 3: complete (owner validated Stages 2 and 3 on a physical phone, 2026-12-10).
+- Stage 4: implemented in Steps E to H (grid, level, ML Kit face + object detection, tap-to-track with focus following, composition hints). CI passes (`testDebugUnitTest assembleDebug`, run 48506332612). **Not tested on a device, so not marked complete.** The device test script is in NOTES.md.
+- Stages 5 to 10: not started.
 
 ## Next development task
 
-Read "Next steps for the next developer/AI" in NOTES.md. Stage 4 needs a written spec and owner agreement before coding. The development log in NOTES.md lists every change. Never show fake controls.
+Get the owner's Stage 4 device results (script in NOTES.md), fix failures, tick the checklist. Then Stage 5 (film presets and image processing), which has no spec in NOTES.md yet: write one and agree it with the owner first, like Stage 4.
 
 ## Project conventions
 
-- Preserve PIXORA branding and current application ID `com.framed.app`.
-- Keep camera code modular and lifecycle-aware.
-- Do not upload user photos.
-- Keep README.md and NOTES.md accurate.
-- Run `./gradlew assembleDebug` and test on a real device before marking hardware-dependent work complete.
-- Commit short messages to `main`; never force-push.
+- Preserve PIXORA branding and application ID `com.framed.app` (Kotlin names such as `FramedApp` are historical).
+- Pure logic goes in `ai/` or `image/` with JUnit tests (`app/src/test`); CI runs them. Android/ML Kit code stays thin.
+- No local Gradle/Android SDK in the cloud sandbox (Google Maven is blocked). CI is the compile check; read failures with `gh api repos/phoenix001op/PIXORA/check-runs/<job id>/annotations`. `gh` works in the sandbox.
+- Never show fake controls or claim a capability the device or model lacks (see "Stage 4 known limits").
+- Commit short messages to `main`, `git fetch --depth=50 origin main` before pushing, never force-push (the owner has rewritten history once; always re-fetch and read NOTES.md first).
+- Keep README.md and NOTES.md accurate; do not mark a stage complete until its checklist passes on a device.

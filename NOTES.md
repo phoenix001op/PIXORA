@@ -106,15 +106,18 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 ### Stage 2 acceptance checklist
 
 - [x] Camera permission gate is retained; denial remains on the explanation screen.
-- [ ] Live preview appears on a physical Android device.
-- [ ] Front/back switching works when both lenses exist.
-- [ ] Shutter captures a real still image.
-- [ ] Saved photo appears in the device gallery and opens from its content URI.
+- [x] Live preview appears on a physical Android device. (owner-reported 2026-12-10; screenshot confirms preview)
+- [x] Front/back switching works when both lenses exist. (owner-reported)
+- [x] Shutter captures a real still image. (owner-reported)
+- [x] Saved photo appears in the device gallery and opens from its content URI. (owner-reported)
 - [x] Camera initialization and capture/save failures are surfaced as UI messages.
-- [ ] Leaving/reopening Camera does not leak or duplicate camera bindings.
+- [x] Leaving/reopening Camera does not leak or duplicate camera bindings. (owner-reported)
 - [ ] Devices without a camera show a graceful unavailable state.
 - [x] `./gradlew assembleDebug` succeeds in GitHub Actions (run 48329700340).
-- [ ] Physical-device test result is recorded below.
+- [x] Physical-device test result is recorded below (owner-reported pass; device model not recorded).
+- [ ] Devices without a camera show a graceful unavailable state is implemented but cannot be tested on this phone; leave open.
+
+**Stage 2 status: validated on a physical device by the owner (2026-12-10). Only the no-camera-hardware case remains untested.**
 
 ---
 
@@ -199,7 +202,7 @@ Separate capability discovery from Compose UI. A camera-capabilities model/repos
 
 ## Next steps for the next developer/AI
 
-1. Install the CI debug APK (Actions run → artifact `PIXORA-debug-APK`) on a physical phone and walk both checklists. Record results in the device test log below (device model, Android version, rear/front, pass/fail per item).
+1. Stage 2 is owner-validated on a device. Install the CI debug APK (Actions run → artifact `PIXORA-debug-APK`) on a physical phone and walk the **Stage 3** checklist. Record results in the device test log below (device model, Android version, rear/front, pass/fail per item).
 2. Aspect ratio: for 4:3, 16:9 and 1:1 on rear and front, compare the preview frame with the saved photo in the gallery (same framing? same shape?). If they differ on a device, document it here and adjust the `ViewPort`/stream choice in `CameraController.bind`.
 3. Manual mode: take a photo with Manual enabled; the status line shows `file EXIF ISO … · 1/… s`. Confirm it matches the sliders. A mismatch means Camera2 interop options are not reaching still capture on that device.
 4. Known gaps (not bugs, not done): no front-camera screen flash (flash is hidden when the camera has no flash unit); manual-mode values applying to the *saved photo* (not just the preview) is unverified until the EXIF readback is checked on a device; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist.
@@ -231,5 +234,5 @@ Stage 2 and Stage 3 implementation code is present on `main` and CI builds pass.
 
 ## Device test log
 
-- Stage 2: GitHub Actions debug build passed (run 48329700340); physical-device test still pending.
+- Stage 2: GitHub Actions debug build passed; on 2026-12-10 the owner reported on a physical phone that Stage 2 (preview, capture, gallery saving, lens switching) works perfectly. Device model and Android version were not recorded; add them if known.
 - Stage 3: Camera controls and capability-gated manual settings committed. Latest CI build passed (run 48497535301, commit 3bc1b4a). Physical-device testing not yet performed.

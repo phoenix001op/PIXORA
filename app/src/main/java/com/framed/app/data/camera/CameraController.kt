@@ -11,6 +11,7 @@ import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Size
 import android.view.Surface
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2CameraControl
@@ -19,6 +20,7 @@ import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -26,6 +28,7 @@ import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -62,6 +65,8 @@ data class CameraCapabilities(
     val minExposureNanos: Long = 0L,
     val maxExposureNanos: Long = 0L,
     val minFocusDistance: Float = 0f,
+    /** False when this camera cannot stream preview, photo and analysis together; detection is then unavailable. */
+    val supportsAnalysis: Boolean = false,
 )
 
 /** What the camera's automatic mode was using on the latest preview frame. Used to seed manual mode. */
@@ -79,10 +84,16 @@ class CameraController(context: Context) {
     private val appContext = context.applicationContext
     private val mainExecutor = ContextCompat.getMainExecutor(appContext)
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val analysisExecutor = Executors.newSingleThreadExecutor()
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
+    private var imageAnalysis: ImageAnalysis? = null
     private var generation = 0
+
+    /** Kept across rebinds (ratio / lens / rotation changes) and re-attached to the new analysis use case. */
+    @Volatile
+    private var analyzer: ImageAnalysis.Analyzer? = null
 
     @Volatile
     private var autoSnapshot: AutoSnapshot? = null
@@ -161,22 +172,54 @@ class CameraController(context: Context) {
                 }
                 val capture = captureBuilder.build()
 
-                // One shared ViewPort: the saved photo is cropped to exactly what the preview shows.
-                val viewPort = ViewPort.Builder(
-                    aspect.toRational(portrait),
-                    previewView.display?.rotation ?: Surface.ROTATION_0,
-                ).setScaleType(ViewPort.FILL_CENTER).build()
-                val useCases = UseCaseGroup.Builder()
-                    .setViewPort(viewPort)
-                    .addUseCase(preview)
-                    .addUseCase(capture)
+                // One shared ViewPort: the saved photo AND the analysis frames are cropped to exactly what the
+                // preview shows, which is what lets detection boxes be mapped onto the preview frame.
+                val displayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                val viewPort = ViewPort.Builder(aspect.toRational(portrait), displayRotation)
+                    .setScaleType(ViewPort.FILL_CENTER).build()
+
+                // Small analysis frames (about 640x480) keep detection cheap. Same stream ratio as the preview.
+                val analysisSelector = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(
+                        if (aspect.wideStream) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                        else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                    )
+                    .setResolutionStrategy(
+                        ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                    )
+                    .build()
+                val analysisCandidate = ImageAnalysis.Builder()
+                    .setResolutionSelector(analysisSelector)
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                    .setTargetRotation(displayRotation)
                     .build()
 
+                fun group(analysis: ImageAnalysis?): UseCaseGroup {
+                    val builder = UseCaseGroup.Builder()
+                        .setViewPort(viewPort)
+                        .addUseCase(preview)
+                        .addUseCase(capture)
+                    if (analysis != null) builder.addUseCase(analysis)
+                    return builder.build()
+                }
+
                 cameraProvider.unbindAll()
-                val bound = cameraProvider.bindToLifecycle(lifecycleOwner, selector, useCases)
+                var analysisUsed: ImageAnalysis? = analysisCandidate
+                val bound = try {
+                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, group(analysisCandidate))
+                } catch (e: IllegalArgumentException) {
+                    // Some devices cannot stream preview + photo + analysis together. Keep the camera working
+                    // without detection rather than failing to start.
+                    analysisUsed = null
+                    cameraProvider.unbindAll()
+                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, group(null))
+                }
                 provider = cameraProvider
                 camera = bound
                 imageCapture = capture
+                imageAnalysis = analysisUsed
+                applyAnalyzer()
 
                 val zoom = bound.cameraInfo.zoomState.value
                 val exposureState = bound.cameraInfo.exposureState
@@ -196,6 +239,7 @@ class CameraController(context: Context) {
                     minExposureNanos = exposure?.lower ?: 0L,
                     maxExposureNanos = minOf(exposure?.upper ?: 0L, MAX_MANUAL_SHUTTER_NS),
                     minFocusDistance = minFocus,
+                    supportsAnalysis = analysisUsed != null,
                 ))
             } catch (e: Exception) {
                 onError(e.localizedMessage ?: "Unable to start the camera.")
@@ -271,10 +315,37 @@ class CameraController(context: Context) {
     fun unbind() {
         generation++
         autoSnapshot = null
+        imageAnalysis?.clearAnalyzer()
         provider?.unbindAll()
         provider = null
         camera = null
         imageCapture = null
+        imageAnalysis = null
+    }
+
+    /**
+     * Frees the background executors. Call once when the camera screen is left for good (after [unbind]);
+     * the controller must not be used afterwards.
+     */
+    fun release() {
+        unbind()
+        analysisExecutor.shutdown()
+        ioExecutor.shutdown()
+    }
+
+    /**
+     * Starts ([analyzer] non-null) or stops (null) frame analysis. With no analyzer CameraX delivers no frames to
+     * the app, so there is no analysis work at all. The setting survives rebinds.
+     */
+    fun setAnalyzer(analyzer: ImageAnalysis.Analyzer?) {
+        this.analyzer = analyzer
+        applyAnalyzer()
+    }
+
+    private fun applyAnalyzer() {
+        val analysis = imageAnalysis ?: return
+        val current = analyzer
+        if (current != null) analysis.setAnalyzer(analysisExecutor, current) else analysis.clearAnalyzer()
     }
 
     fun setFlashMode(mode: Int) { imageCapture?.flashMode = mode }

@@ -18,6 +18,16 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step G — Stage 4: live face + object detection and overlays
+- **Camera:** `CameraController.bind` now adds a third use case, `ImageAnalysis` (YUV, about 640x480, `STRATEGY_KEEP_ONLY_LATEST`, target rotation = display rotation), to the same `UseCaseGroup` and shared `ViewPort` as Preview and ImageCapture, so analysis frames are cropped to exactly the preview frame. If a camera rejects the 3-use-case combination (`IllegalArgumentException`, seen on some LEGACY-level devices) the controller rebinds without analysis and reports `CameraCapabilities.supportsAnalysis = false`; the camera still works and the panel says detection is unavailable.
+- `setAnalyzer(analyzer | null)` attaches or detaches the analyzer (stored, so it survives rebinds on ratio/lens/rotation change). **With no analyzer CameraX delivers no frames, so turning detection off costs no analysis work.** New `release()` shuts down the executors; `CameraScreen` calls it when the screen is left (together with `SubjectAnalyzer.close()`).
+- **New `ai/detection/SubjectAnalyzer.kt`:** ML Kit face detector (fast mode, no landmarks/classification, min face 8%, tracking ids on) and object detector (stream mode, multiple objects, no classification). Runs on the analysis executor using `Tasks.await`, throttled to one run per 120 ms (`minIntervalMs`, raised by Stage 9 performance mode). Boxes go through `FrameGeometry` (crop rect + rotation + front-camera mirror). Three consecutive failures show one status message.
+- **New `ai/detection/DetectionHub.kt`:** owns tracker, advisor and stabilizer; publishes a `DetectionSnapshot` StateFlow. Written fully now (tracking and hint fields are populated by Step H wiring) so `CameraScreen` state does not grow.
+- **New `ui/camera/DetectionOverlay.kt`:** draws faces (white), objects (amber), tracked subject (green, dimmed when missing) on a canvas that fills exactly the preview frame. Only this composable recomposes per detection frame.
+- **Advanced panel:** new "Detection (on this phone)" section with Faces and Objects switches (in-memory; persistence is Stage 9) and an honest limits note: the object model is coarse, outlines prominent objects, does not name them and misses many. Switches are replaced by an explanation when `supportsAnalysis` is false.
+- **Verification:** compile + tests via CI only (result recorded in Step H). **Not verified on device:** that boxes line up at 4:3, 16:9, 1:1, rear and front (front mirroring, rotation and `cropRect` are the three assumptions to check first); that three simultaneous use cases bind on the owner's phone; detection frame rate and heat.
+- If boxes are offset or mirrored wrong on device, the fix is in `FrameGeometry` / `SubjectAnalyzer.analyze` only; the maths is covered by `FrameGeometryTest`, so add a failing test for the observed case first.
+
 ### Step F — Stage 4: pure logic for geometry, tracking, hints (+ unit tests in CI)
 - **Why first:** detection results are only useful if they land on the right pixel of the preview and the hint text is derived from real numbers. That math has no Android dependency, so it is written and tested before any ML Kit code.
 - **New files (`ai/`):**
@@ -30,7 +40,7 @@ Each entry: what changed, how it was verified, what is still unverified. CI = Gi
 - **Thresholds (tunable, all in `CompositionAdvisor`):** edge margin 1%; face too close > 45% of frame area, too far < 1.2%; object too close > 70%, too far < 1.5%; face headroom < 6% or top > 40%; alignment tolerance 0.08 of frame width around 1/3, 1/2, 2/3. These are heuristics, not learned values; adjust after device testing.
 - **Tests:** `app/src/test/java/com/framed/app/ai/**` (JUnit 4, 40+ cases). CI now runs `./gradlew testDebugUnitTest assembleDebug`, and the failure annotation also greps `FAILED` / `AssertionError`.
 - **Dependencies added:** `junit` (test), ML Kit face-detection + object-detection (declared in the catalog earlier, now wired in `app/build.gradle.kts`; models are bundled, no network).
-- **Verification:** expected values were derived by hand from the code (rotation maths for 90/180/270, mirror, partial crop). Not run locally (no Gradle/Android SDK in the cloud sandbox); CI result is recorded in the next step's entry.
+- **Verification:** expected values were derived by hand from the code (rotation maths for 90/180/270, mirror, partial crop). First CI run (48505162897) failed in the build script, not in the tests: the catalog alias `mlkit-object-detection` became `libs.mlkit.object.detection` and `object` is a Kotlin keyword. Renamed to `mlkit-objectdetection`. Re-run **48505522186 passed**: `:app:testDebugUnitTest` executed (44 tests) and `assembleDebug` succeeded.
 - **Not verified:** that CameraX really reports the ViewPort crop in `ImageProxy.cropRect` for ImageAnalysis on every device (checked on device in Step G).
 
 ### Step E — Stage 4 started: spec + composition guides (grid, level)

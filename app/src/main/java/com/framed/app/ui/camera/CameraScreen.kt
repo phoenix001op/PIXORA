@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -65,6 +67,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.framed.app.R
+import com.framed.app.ai.detection.DetectionHub
+import com.framed.app.ai.detection.SubjectAnalyzer
 import com.framed.app.data.camera.CameraAspect
 import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
@@ -123,6 +127,18 @@ private fun LiveCameraScreen() {
     var focusOk by remember { mutableStateOf<Boolean?>(null) } // null while focusing
     var hasBack by remember { mutableStateOf(true) }
     var hasFront by remember { mutableStateOf(true) }
+
+    // Stage 4 detection. Detection results live in the hub, so a new frame redraws only the overlay.
+    var facesOn by remember { mutableStateOf(false) }
+    var objectsOn by remember { mutableStateOf(false) }
+    val detection = remember { DetectionHub() }
+    val analyzer = remember {
+        val main = Handler(Looper.getMainLooper())
+        SubjectAnalyzer(
+            onResult = detection::onFrame,
+            onError = { message -> main.post { statusMessage = message } },
+        )
+    }
 
     fun capturePhoto() {
         if (!cameraReady || isCapturing) return
@@ -228,6 +244,24 @@ private fun LiveCameraScreen() {
         }
     }
 
+    // Detection runs only while a feature is on. With both off the analyzer is detached, CameraX delivers no
+    // frames to the app, and there is no analysis work at all.
+    val analysisSupported = capabilities?.supportsAnalysis == true
+    LaunchedEffect(analyzer, facesOn, objectsOn, lensFacing, analysisSupported) {
+        analyzer.detectFaces = facesOn
+        analyzer.detectObjects = objectsOn
+        analyzer.mirror = lensFacing == CameraSelector.LENS_FACING_FRONT
+        val active = (facesOn || objectsOn) && analysisSupported
+        controller.setAnalyzer(if (active) analyzer else null)
+        if (!active) detection.reset()
+    }
+    DisposableEffect(controller, analyzer) {
+        onDispose {
+            controller.release()
+            analyzer.close()
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         // Compact top bar: ratio, flash, switch camera, then Advanced settings on the far right.
         Row(
@@ -298,6 +332,7 @@ private fun LiveCameraScreen() {
                 // Composition aids (Stage 4). Drawn over the exact-ratio frame, so they match what is saved.
                 if (gridOn) GridOverlay(Modifier.fillMaxSize())
                 if (levelOn) LevelIndicator(Modifier.fillMaxSize())
+                if (facesOn || objectsOn) DetectionOverlay(detection, Modifier.fillMaxSize())
 
                 // Transparent gesture layer: pinch to zoom, tap to focus.
                 Box(
@@ -425,6 +460,11 @@ private fun LiveCameraScreen() {
                     onGrid = { gridOn = it },
                     levelOn = levelOn,
                     onLevel = { levelOn = it },
+                    facesOn = facesOn,
+                    onFaces = { facesOn = it },
+                    objectsOn = objectsOn,
+                    onObjects = { objectsOn = it },
+                    analysisSupported = analysisSupported,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
                 )
             }
@@ -473,6 +513,11 @@ private fun AdvancedPanel(
     onGrid: (Boolean) -> Unit,
     levelOn: Boolean,
     onLevel: (Boolean) -> Unit,
+    facesOn: Boolean,
+    onFaces: (Boolean) -> Unit,
+    objectsOn: Boolean,
+    onObjects: (Boolean) -> Unit,
+    analysisSupported: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier.fillMaxWidth(), color = Color(0xEB121212), shape = RoundedCornerShape(16.dp)) {
@@ -504,6 +549,26 @@ private fun AdvancedPanel(
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("Level", color = Color.White)
                 Switch(checked = levelOn, onCheckedChange = onLevel)
+            }
+
+            Text("Detection (on this phone)", color = Color.White, style = MaterialTheme.typography.labelMedium)
+            if (!analysisSupported) {
+                Text("This camera cannot run detection while taking photos, so it is unavailable here.",
+                    color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Faces", color = Color.White)
+                    Switch(checked = facesOn, onCheckedChange = onFaces)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Objects", color = Color.White)
+                    Switch(checked = objectsOn, onCheckedChange = onObjects)
+                }
+                Text("Faces are outlined in white, objects in amber. The object model is coarse: it outlines " +
+                    "prominent objects but does not name them, and it misses many. Nothing leaves your phone.",
+                    color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
             }
 
             if (!caps.supportsManualSensor) {

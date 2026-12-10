@@ -8,11 +8,11 @@ Read [NOTES.md](NOTES.md) first. It is the current source of truth for project s
 - Stage 2: CameraX preview, front/back switching, still capture, MediaStore gallery saving, permission handling, and lifecycle cleanup are implemented.
 - Stage 3: aspect ratios (shared ViewPort), flash, zoom, tap-to-focus, exposure compensation and capability-gated manual ISO/shutter/focus are implemented.
 - Latest GitHub Actions debug build: passed (run [48497535301](https://github.com/phoenix001op/PIXORA/actions/runs/48497535301), commit `3bc1b4a`).
-- Physical-device testing of Stages 2 and 3: still pending; do not claim hardware validation.
+- Stages 2 and 3 were reported working on a physical phone by the owner (2026-12-10). Stages 1–3 are complete.
 
 ## Next development task
 
-Follow "Next steps for the next developer/AI" in NOTES.md: test Stages 2 and 3 on a physical device and record results. The development log in NOTES.md lists every change and what is still unverified. Never show fake controls.
+Read "Next steps for the next developer/AI" in NOTES.md. Stage 4 needs a written spec and owner agreement before coding. The development log in NOTES.md lists every change. Never show fake controls.
 
 ## Project conventions
 

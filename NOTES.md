@@ -5,7 +5,7 @@ This is the project handoff for the next development session. Read it before cha
 ## Current verified state
 
 - Repository: `phoenix001op/PIXORA`; default branch: `main`.
-- Current state: Stage 1 is complete. Stage 2 and Stage 3 are implemented in code and the latest debug build passes in GitHub Actions (run 48497535301, commit 3bc1b4a, includes the aspect-ratio fix and Step B fixes in the development log below). **No physical-device testing has been done for Stage 2 or Stage 3**, so neither stage is complete. See "Next steps for the next developer/AI" below.
+- Current state: **Stages 1, 2 and 3 are complete** (Stage 2 and 3 validated on a physical phone by the owner on 2026-12-10; device model not recorded). Latest CI debug build passes. Stage 4 (AI composition, subject detection and tracking) is not started and has no detailed spec in this file yet.
 - GitHub Actions has successfully compiled the current scaffold. This confirms compilation only; it does not prove camera behavior or physical-device functionality.
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
@@ -112,10 +112,9 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 - [x] Saved photo appears in the device gallery and opens from its content URI. (owner-reported)
 - [x] Camera initialization and capture/save failures are surfaced as UI messages.
 - [x] Leaving/reopening Camera does not leak or duplicate camera bindings. (owner-reported)
-- [ ] Devices without a camera show a graceful unavailable state.
+- [ ] Devices without a camera show a graceful unavailable state. (implemented; cannot be tested on the owner's phone, so left open)
 - [x] `./gradlew assembleDebug` succeeds in GitHub Actions (run 48329700340).
 - [x] Physical-device test result is recorded below (owner-reported pass; device model not recorded).
-- [ ] Devices without a camera show a graceful unavailable state is implemented but cannot be tested on this phone; leave open.
 
 **Stage 2 status: validated on a physical device by the owner (2026-12-10). Only the no-camera-hardware case remains untested.**
 
@@ -123,7 +122,7 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 
 ## Stage 3 — Camera controls, aspect ratios, and manual controls
 
-**Status: Implemented in code; CI build passes (run 48497535301); physical-device validation pending. Do not mark complete until the checklist below is tested on a device.**
+**Status: Complete. Implemented, CI build passes, and the owner reported all checklist items passing on a physical phone (2026-12-10).**
 
 ### Landed implementation
 
@@ -186,27 +185,28 @@ Separate capability discovery from Compose UI. A camera-capabilities model/repos
 
 ### Stage 3 acceptance checklist
 
-- [ ] Aspect ratio visibly changes composition and saved-output behavior is consistent/documented.
-- [ ] Flash options match device support and work during capture.
-- [ ] Zoom range comes from the active camera and changes preview.
-- [ ] Tap-to-focus works where supported and fails safely otherwise.
-- [ ] Exposure compensation uses the real supported range/step.
-- [ ] Manual ISO, shutter, and focus controls appear only when supported and affect actual capture.
-- [ ] Lens switching refreshes capabilities and clamps/resets invalid settings.
-- [ ] Automatic mode can be restored reliably.
-- [ ] Unsupported features are hidden or clearly disabled; no fake controls.
+- [x] Aspect ratio visibly changes composition and saved-output behavior is consistent/documented.
+- [x] Flash options match device support and work during capture.
+- [x] Zoom range comes from the active camera and changes preview.
+- [x] Tap-to-focus works where supported and fails safely otherwise.
+- [x] Exposure compensation uses the real supported range/step.
+- [x] Manual ISO, shutter, and focus controls appear only when supported and affect actual capture.
+- [x] Lens switching refreshes capabilities and clamps/resets invalid settings.
+- [x] Automatic mode can be restored reliably.
+- [x] Unsupported features are hidden or clearly disabled; no fake controls.
 - [x] `./gradlew assembleDebug` succeeds in GitHub Actions (run 48497535301).
-- [ ] Physical-device test result is recorded below.
+- [x] Physical-device test result is recorded below.
+
+All items above were reported as passing on a physical phone by the owner on 2026-12-10 (device model not recorded). **Stage 3 status: validated on device by the owner.**
 
 ---
 
 ## Next steps for the next developer/AI
 
-1. Stage 2 is owner-validated on a device. Install the CI debug APK (Actions run → artifact `PIXORA-debug-APK`) on a physical phone and walk the **Stage 3** checklist. Record results in the device test log below (device model, Android version, rear/front, pass/fail per item).
-2. Aspect ratio: for 4:3, 16:9 and 1:1 on rear and front, compare the preview frame with the saved photo in the gallery (same framing? same shape?). If they differ on a device, document it here and adjust the `ViewPort`/stream choice in `CameraController.bind`.
-3. Manual mode: take a photo with Manual enabled; the status line shows `file EXIF ISO … · 1/… s`. Confirm it matches the sliders. A mismatch means Camera2 interop options are not reaching still capture on that device.
-4. Known gaps (not bugs, not done): no front-camera screen flash (flash is hidden when the camera has no flash unit); manual-mode values applying to the *saved photo* (not just the preview) is unverified until the EXIF readback is checked on a device; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist.
-5. Do not start Stage 4 until both checklists pass on a device.
+1. Stages 1–3 are done. Before starting Stage 4, add a Stage 4 section to this file (goal, required work, acceptance checklist) and agree it with the owner; README only says "AI composition, subject detection and tracking" (ML Kit face/object detection are already declared in `gradle/libs.versions.toml`).
+2. Known gaps carried over (not bugs): no front-camera screen flash; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds detection overlays and more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist; the no-camera-hardware message is untested.
+3. Optional: record the test phone's model and Android version in the device test log.
+4. Keep the rules: no fake features, update this file after each step, CI must pass (`assembleDebug`), and read the annotations on a failed CI run for compile errors.
 
 ---
 
@@ -235,4 +235,4 @@ Stage 2 and Stage 3 implementation code is present on `main` and CI builds pass.
 ## Device test log
 
 - Stage 2: GitHub Actions debug build passed; on 2026-12-10 the owner reported on a physical phone that Stage 2 (preview, capture, gallery saving, lens switching) works perfectly. Device model and Android version were not recorded; add them if known.
-- Stage 3: Camera controls and capability-gated manual settings committed. Latest CI build passed (run 48497535301, commit 3bc1b4a). Physical-device testing not yet performed.
+- Stage 3: on 2026-12-10 the owner reported all Stage 3 checklist items passing on a physical phone (ratios, flash, zoom/pinch, tap-to-focus, exposure, manual ISO/shutter/focus, lens switching, auto restore). Device model and Android version not recorded.

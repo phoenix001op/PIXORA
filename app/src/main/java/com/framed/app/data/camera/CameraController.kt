@@ -381,11 +381,16 @@ class CameraController(context: Context) {
         y: Float,
         onComplete: (focused: Boolean) -> Unit = {},
         onFailure: (String) -> Unit = {},
+        keepLocked: Boolean = false,
     ) {
         val active = camera ?: return
         try {
             val point = previewView.meteringPointFactory.createPoint(x, y)
-            val action = FocusMeteringAction.Builder(point).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
+            // A tracked subject keeps its focus / metering region until releaseFocusLock(); a plain tap
+            // reverts to continuous autofocus after 3 seconds.
+            val builder = FocusMeteringAction.Builder(point)
+            if (keepLocked) builder.disableAutoCancel() else builder.setAutoCancelDuration(3, TimeUnit.SECONDS)
+            val action = builder.build()
             if (!active.cameraInfo.isFocusMeteringSupported(action)) {
                 onFailure("Tap to focus is not supported by this camera.")
                 return
@@ -401,6 +406,11 @@ class CameraController(context: Context) {
         } catch (e: Exception) {
             onFailure(e.localizedMessage ?: "Tap to focus is unavailable.")
         }
+    }
+
+    /** Cancels a focus / metering region set with `keepLocked = true`, returning to continuous autofocus. */
+    fun releaseFocusLock() {
+        camera?.cameraControl?.cancelFocusAndMetering()
     }
 
     /** Reads ISO and shutter speed back from the saved JPEG so manual exposure can be checked on real output. */

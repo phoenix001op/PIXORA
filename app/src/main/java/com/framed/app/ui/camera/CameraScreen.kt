@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -69,6 +70,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.framed.app.R
 import com.framed.app.ai.detection.DetectionHub
 import com.framed.app.ai.detection.SubjectAnalyzer
+import com.framed.app.ai.tracking.FocusAimPolicy
 import com.framed.app.data.camera.CameraAspect
 import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
@@ -131,6 +133,7 @@ private fun LiveCameraScreen() {
     // Stage 4 detection. Detection results live in the hub, so a new frame redraws only the overlay.
     var facesOn by remember { mutableStateOf(false) }
     var objectsOn by remember { mutableStateOf(false) }
+    var hintsOn by remember { mutableStateOf(false) }
     val detection = remember { DetectionHub() }
     val analyzer = remember {
         val main = Handler(Looper.getMainLooper())
@@ -247,10 +250,11 @@ private fun LiveCameraScreen() {
     // Detection runs only while a feature is on. With both off the analyzer is detached, CameraX delivers no
     // frames to the app, and there is no analysis work at all.
     val analysisSupported = capabilities?.supportsAnalysis == true
-    LaunchedEffect(analyzer, facesOn, objectsOn, lensFacing, analysisSupported) {
+    LaunchedEffect(analyzer, facesOn, objectsOn, hintsOn, lensFacing, analysisSupported) {
         analyzer.detectFaces = facesOn
         analyzer.detectObjects = objectsOn
         analyzer.mirror = lensFacing == CameraSelector.LENS_FACING_FRONT
+        detection.hintsEnabled = hintsOn
         val active = (facesOn || objectsOn) && analysisSupported
         controller.setAnalyzer(if (active) analyzer else null)
         if (!active) detection.reset()
@@ -259,6 +263,34 @@ private fun LiveCameraScreen() {
         onDispose {
             controller.release()
             analyzer.close()
+        }
+    }
+
+    // Focus follows the tracked subject: re-aimed only when it has moved noticeably (see FocusAimPolicy), held
+    // until tracking ends, and skipped while manual focus owns the lens or the subject is not currently visible.
+    val aimPolicy = remember { FocusAimPolicy() }
+    LaunchedEffect(detection, cameraReady) {
+        var aiming = false
+        detection.state.collect { snapshot ->
+            val tracked = snapshot.tracked
+            if (tracked == null) {
+                aimPolicy.reset()
+                if (aiming) {
+                    controller.releaseFocusLock()
+                    aiming = false
+                }
+                return@collect
+            }
+            val manualFocusActive = manualSettings.enabled && (capabilities?.minFocusDistance ?: 0f) > 0f
+            if (!cameraReady || snapshot.trackedStale || manualFocusActive) return@collect
+            val w = previewView.width
+            val h = previewView.height
+            val cx = tracked.box.centerX.coerceIn(0f, 1f)
+            val cy = tracked.box.centerY.coerceIn(0f, 1f)
+            if (w > 0 && h > 0 && aimPolicy.shouldAim(cx, cy, SystemClock.elapsedRealtime())) {
+                aiming = true
+                controller.focus(previewView, cx * w, cy * h, keepLocked = true)
+            }
         }
     }
 
@@ -349,17 +381,36 @@ private fun LiveCameraScreen() {
                             }
                         }
                         .pointerInput(cameraReady) {
-                            detectTapGestures { point ->
+                            detectTapGestures { tap ->
                                 if (!cameraReady) return@detectTapGestures
+                                // With detection on, tapping a detected face / object selects it for tracking
+                                // and focuses on its centre. Anywhere else it is an ordinary tap-to-focus.
+                                var point = tap
+                                var trackingStarted = false
+                                if ((facesOn || objectsOn) && size.width > 0 && size.height > 0) {
+                                    val picked = detection.selectAt(
+                                        tap.x / size.width, tap.y / size.height, SystemClock.elapsedRealtime())
+                                    if (picked != null) {
+                                        point = Offset(
+                                            picked.box.centerX.coerceIn(0f, 1f) * size.width,
+                                            picked.box.centerY.coerceIn(0f, 1f) * size.height,
+                                        )
+                                        trackingStarted = true
+                                    }
+                                }
                                 val manualFocusActive = manualSettings.enabled &&
                                     (capabilities?.minFocusDistance ?: 0f) > 0f
                                 if (manualFocusActive) {
                                     focusPoint = null
-                                    focusMessage = "Manual focus is on. Switch manual mode off to tap-focus."
+                                    focusMessage = if (trackingStarted) {
+                                        "Tracking subject. Manual focus is on, so focus will not follow it."
+                                    } else {
+                                        "Manual focus is on. Switch manual mode off to tap-focus."
+                                    }
                                 } else {
                                     focusPoint = point
                                     focusOk = null
-                                    focusMessage = "Focusing…"
+                                    focusMessage = if (trackingStarted) "Tracking subject…" else "Focusing…"
                                     controller.focus(
                                         previewView, point.x, point.y,
                                         onComplete = { focused ->
@@ -375,6 +426,14 @@ private fun LiveCameraScreen() {
                             }
                         },
                 )
+
+                if (facesOn || objectsOn) {
+                    DetectionChips(
+                        hub = detection,
+                        onStopTracking = { detection.clearSelection() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
                 if (!cameraReady && cameraError == null) {
                     Surface(color = Color(0xCC202020), shape = RoundedCornerShape(16.dp)) {
@@ -464,6 +523,8 @@ private fun LiveCameraScreen() {
                     onFaces = { facesOn = it },
                     objectsOn = objectsOn,
                     onObjects = { objectsOn = it },
+                    hintsOn = hintsOn,
+                    onHints = { hintsOn = it },
                     analysisSupported = analysisSupported,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
                 )
@@ -517,6 +578,8 @@ private fun AdvancedPanel(
     onFaces: (Boolean) -> Unit,
     objectsOn: Boolean,
     onObjects: (Boolean) -> Unit,
+    hintsOn: Boolean,
+    onHints: (Boolean) -> Unit,
     analysisSupported: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -566,8 +629,16 @@ private fun AdvancedPanel(
                     Text("Objects", color = Color.White)
                     Switch(checked = objectsOn, onCheckedChange = onObjects)
                 }
-                Text("Faces are outlined in white, objects in amber. The object model is coarse: it outlines " +
-                    "prominent objects but does not name them, and it misses many. Nothing leaves your phone.",
+                val detecting = facesOn || objectsOn
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Composition hints", color = if (detecting) Color.White else Color.Gray)
+                    Switch(checked = hintsOn && detecting, onCheckedChange = onHints, enabled = detecting)
+                }
+                Text("Faces are outlined in white, objects in amber. Tap one to track it: the box follows it and " +
+                    "focus is re-aimed at it. Hints are worked out from where the detected subject sits in the " +
+                    "frame, so they need Faces or Objects on. The object model is coarse: it outlines prominent " +
+                    "objects but does not name them, and it misses many. Nothing leaves your phone.",
                     color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
             }
 

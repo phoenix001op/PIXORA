@@ -10,6 +10,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -49,12 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
@@ -64,7 +68,10 @@ import com.framed.app.data.camera.CameraAspect
 import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
 import com.framed.app.data.camera.ManualCameraSettings
+import com.framed.app.data.camera.formatShutterNanos
 import com.framed.app.ui.components.PermissionGate
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -109,15 +116,21 @@ private fun LiveCameraScreen() {
     var manualDraftFocus by remember { mutableStateOf(0f) }
     var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
     var focusMessage by remember { mutableStateOf<String?>(null) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
+    var focusOk by remember { mutableStateOf<Boolean?>(null) } // null while focusing
+    var hasBack by remember { mutableStateOf(true) }
+    var hasFront by remember { mutableStateOf(true) }
 
     fun capturePhoto() {
         if (!cameraReady || isCapturing) return
         isCapturing = true
         statusMessage = null
         controller.takePhoto(
-            onSaved = {
+            verifyManual = manualSettings.enabled,
+            onSaved = { _, verification ->
                 isCapturing = false
-                statusMessage = context.getString(R.string.camera_photo_saved)
+                val saved = context.getString(R.string.camera_photo_saved)
+                statusMessage = if (verification != null) "$saved ($verification)" else saved
             },
             onFailure = { message ->
                 isCapturing = false
@@ -130,6 +143,7 @@ private fun LiveCameraScreen() {
         if (focusMessage != null) {
             delay(1_300)
             focusMessage = null
+            focusPoint = null
         }
     }
 
@@ -160,7 +174,8 @@ private fun LiveCameraScreen() {
                 controller.setZoom(restoredZoom) { message -> statusMessage = message }
 
                 if (!caps.hasFlash) flashMode = ImageCapture.FLASH_MODE_OFF
-                controller.setFlashMode(flashMode)
+                // Flash cannot fire with auto-exposure off, so manual exposure always captures without flash.
+                controller.setFlashMode(if (manualSettings.enabled) ImageCapture.FLASH_MODE_OFF else flashMode)
 
                 if (!manualSettings.enabled) {
                     val restoringAuto = restoreAutoExposureOnReady
@@ -185,6 +200,16 @@ private fun LiveCameraScreen() {
             onError = { message ->
                 cameraReady = false
                 cameraError = message
+            },
+            onLenses = { back, front ->
+                hasBack = back
+                hasFront = front
+                // Requested lens missing but the other exists (for example a front-only tablet): switch to it.
+                if (lensFacing == CameraSelector.LENS_FACING_BACK && !back && front) {
+                    lensFacing = CameraSelector.LENS_FACING_FRONT
+                } else if (lensFacing == CameraSelector.LENS_FACING_FRONT && !front && back) {
+                    lensFacing = CameraSelector.LENS_FACING_BACK
+                }
             },
         )
         onDispose {
@@ -227,7 +252,7 @@ private fun LiveCameraScreen() {
                         }, color = Color.White)
                     }
                 }
-                FilledIconButton(
+                if (hasBack && hasFront) FilledIconButton(
                     onClick = {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
                             CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
@@ -265,12 +290,26 @@ private fun LiveCameraScreen() {
                 factory = { previewView },
                 modifier = Modifier.fillMaxSize().pointerInput(cameraReady) {
                     detectTapGestures { point ->
-                        if (cameraReady) {
+                        if (!cameraReady) return@detectTapGestures
+                        val manualFocusActive = manualSettings.enabled &&
+                            (capabilities?.minFocusDistance ?: 0f) > 0f
+                        if (manualFocusActive) {
+                            focusPoint = null
+                            focusMessage = "Manual focus is on. Use Auto to tap-focus."
+                        } else {
+                            focusPoint = point
+                            focusOk = null
                             focusMessage = "Focusing…"
                             controller.focus(
                                 previewView, point.x, point.y,
-                                onComplete = { focusMessage = "Focus updated" },
-                                onFailure = { message -> focusMessage = message },
+                                onComplete = { focused ->
+                                    focusOk = focused
+                                    focusMessage = if (focused) "Focused" else "Could not lock focus here"
+                                },
+                                onFailure = { message ->
+                                    focusOk = false
+                                    focusMessage = message
+                                },
                             )
                         }
                     }
@@ -289,6 +328,19 @@ private fun LiveCameraScreen() {
                 Surface(Modifier.padding(20.dp), color = Color(0xE6202020), shape = RoundedCornerShape(16.dp)) {
                     Text(it, Modifier.padding(20.dp), color = Color.White)
                 }
+            }
+            focusPoint?.let { p ->
+                val ringColor = when (focusOk) {
+                    true -> Color(0xFF9FE3B0)
+                    false -> Color(0xFFFFB4AB)
+                    null -> Color(0xFFFFD180)
+                }
+                Box(
+                    Modifier
+                        .offset { IntOffset(p.x.roundToInt() - 32.dp.roundToPx(), p.y.roundToInt() - 32.dp.roundToPx()) }
+                        .size(64.dp)
+                        .border(2.dp, ringColor, CircleShape),
+                )
             }
             focusMessage?.let {
                 Surface(Modifier.align(Alignment.TopCenter).padding(10.dp),
@@ -364,12 +416,16 @@ private fun LiveCameraScreen() {
                             { manualDraftIso = it },
                             valueRange = caps.minIso.toFloat()..caps.maxIso.toFloat())
                     }
-                    Text("Shutter: ${(manualDraftExposure / 1_000_000f).roundToInt()} ms",
+                    Text("Shutter: ${formatShutterNanos(manualDraftExposure.toLong())}",
                         color = Color.White, style = MaterialTheme.typography.labelSmall)
                     if (caps.maxExposureNanos > caps.minExposureNanos) {
-                        Slider(manualDraftExposure.coerceIn(caps.minExposureNanos.toFloat(), caps.maxExposureNanos.toFloat()),
-                            { manualDraftExposure = it },
-                            valueRange = caps.minExposureNanos.toFloat()..caps.maxExposureNanos.toFloat())
+                        // Logarithmic scale: shutter speeds span several orders of magnitude.
+                        Slider(
+                            value = ln(manualDraftExposure.coerceIn(
+                                caps.minExposureNanos.toFloat().coerceAtLeast(1f), caps.maxExposureNanos.toFloat())),
+                            onValueChange = { manualDraftExposure = exp(it) },
+                            valueRange = ln(caps.minExposureNanos.toFloat().coerceAtLeast(1f))..ln(caps.maxExposureNanos.toFloat()),
+                        )
                     }
                     Button(onClick = {
                         if (manualSettings.enabled) manualSettings = ManualCameraSettings(
@@ -403,7 +459,7 @@ private fun LiveCameraScreen() {
             }
         }
         statusMessage?.let { Text(it, Modifier.fillMaxWidth().padding(bottom = 4.dp),
-            color = if (it == context.getString(R.string.camera_photo_saved)) Color(0xFF9FE3B0) else Color(0xFFFFB4AB),
+            color = if (it.startsWith(context.getString(R.string.camera_photo_saved))) Color(0xFF9FE3B0) else Color(0xFFFFB4AB),
             style = MaterialTheme.typography.bodySmall) }
     }
 }

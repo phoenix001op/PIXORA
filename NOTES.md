@@ -18,11 +18,22 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step B — Stage 3 correctness fixes (review of the user-written Stage 3)
+- **Tap-to-focus** always showed "Focus updated" even when focus failed. Now `CameraController.focus` checks `CameraInfo.isFocusMeteringSupported`, reports `FocusMeteringResult.isFocusSuccessful`, and the screen draws a ring at the tap point (amber while focusing, green on lock, red on failure) plus a message. While manual focus is active (autofocus off) taps are ignored with an explanation instead of pretending to focus.
+- **Manual capability gating tightened:** manual exposure now also requires `CONTROL_AE_MODE_OFF` in `CONTROL_AE_AVAILABLE_MODES`; manual focus requires `CONTROL_AF_MODE_OFF` in `CONTROL_AF_AVAILABLE_MODES` plus a positive `LENS_INFO_MINIMUM_FOCUS_DISTANCE`. Otherwise the control is hidden and the camera stays automatic.
+- **Shutter slider** was linear up to the sensor maximum (can be 30 s, unusable). It is now logarithmic, capped at 250 ms (`MAX_MANUAL_SHUTTER_NS`), and shown as `1/x s`.
+- **Flash vs manual exposure:** flash cannot fire with AE off, so the capture use case is forced to flash OFF whenever manual mode is enabled (previously a stale Auto/On flash mode was reapplied).
+- **Manual values are verified on real output:** in manual mode, after saving, the JPEG's EXIF ISO and exposure time are read back and appended to the "Photo saved" message (`file EXIF ISO … · 1/… s`). If the numbers do not match the sliders on a device, manual exposure is NOT applying to still capture on that device — record this in the device test log.
+- **Lenses:** `bind` reports which lenses exist (`onLenses`). The switch-camera button is hidden unless both exist; if the requested lens is missing but the other exists the screen switches to it. Devices with no camera at all get "This device does not have a camera." (`FEATURE_CAMERA_ANY` check).
+- Status colour no longer compares full strings (`startsWith` on the saved message).
+- **Not verified:** everything above is compile-checked only (see CI entry below). Needs a physical device.
+
 ### Step A — Aspect ratio fix + CI error annotations
 - **Bug found:** preview box was a fixed 160–260dp-tall landscape rectangle whatever ratio was chosen, and the photo was cropped separately with `ImageCapture.setCropAspectRatio(Rational(4,3))` (landscape-oriented ratio on a portrait phone). Preview and saved photo could not match.
 - **Fix:** new `data/camera/CameraAspect.kt` (4:3, 16:9, 1:1; labels follow phone convention, so portrait 4:3 is 3 wide x 4 tall). `CameraController.bind` now builds one CameraX `ViewPort` (orientation-aware ratio, `FILL_CENTER`) shared by `Preview` and `ImageCapture` through a `UseCaseGroup`, and requests the matching sensor stream (16:9 stream for 16:9, 4:3 stream for 4:3 and 1:1). `setCropAspectRatio` was removed.
 - `CameraScreen` preview frame uses `Modifier.aspectRatio(aspect.widthOverHeight(portrait))`, so the on-screen frame equals the saved crop. The outer vertical scroll was removed (a weighted preview needs bounded height); controls now scroll inside a bounded 200dp panel so preview and shutter always stay visible. Orientation changes rebind with the new ratio.
 - CI workflow now tees the Gradle log and, on failure, publishes compile errors as a check-run annotation (readable with `curl https://api.github.com/repos/phoenix001op/PIXORA/check-runs/<id>/annotations`). No local Gradle/Android SDK is available in the cloud sandbox, so CI is the only compile check there.
+- CI result: run 48496946945 (commit 2676c00) passed `assembleDebug`.
 - **Not verified:** physical-device framing match (preview vs saved JPEG) for each ratio on rear and front cameras.
 
 ## Implementation rules

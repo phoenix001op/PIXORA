@@ -2,8 +2,10 @@ package com.framed.app.data.camera
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -27,8 +29,20 @@ import androidx.lifecycle.LifecycleOwner
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.CancellationException
+
+/** Longest manual shutter offered; longer exposures make the live preview unusably slow. */
+private const val MAX_MANUAL_SHUTTER_NS = 250_000_000L
+
+/** "1/60 s" for sub-second shutter speeds, "0.5 s" otherwise. */
+fun formatShutterNanos(nanos: Long): String {
+    if (nanos <= 0L) return "-"
+    val seconds = nanos / 1_000_000_000.0
+    return if (seconds >= 0.95) String.format(Locale.US, "%.1f s", seconds)
+    else "1/${Math.round(1.0 / seconds)} s"
+}
 
 data class CameraCapabilities(
     val hasFlash: Boolean,
@@ -56,6 +70,7 @@ data class ManualCameraSettings(
 class CameraController(context: Context) {
     private val appContext = context.applicationContext
     private val mainExecutor = ContextCompat.getMainExecutor(appContext)
+    private val ioExecutor = Executors.newSingleThreadExecutor()
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
@@ -70,14 +85,23 @@ class CameraController(context: Context) {
         manualSettings: ManualCameraSettings,
         onReady: (CameraCapabilities) -> Unit,
         onError: (String) -> Unit,
+        onLenses: (hasBack: Boolean, hasFront: Boolean) -> Unit = { _, _ -> },
     ) {
         val requestGeneration = ++generation
+        if (!appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            onError("This device does not have a camera.")
+            return
+        }
         val future = ProcessCameraProvider.getInstance(appContext)
         future.addListener({
             if (requestGeneration != generation) return@addListener
             try {
                 val cameraProvider = future.get()
                 val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                onLenses(
+                    cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA),
+                    cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA),
+                )
                 if (!cameraProvider.hasCamera(selector)) {
                     onError(if (lensFacing == CameraSelector.LENS_FACING_FRONT)
                         "Front camera is unavailable." else "Rear camera is unavailable.")
@@ -133,7 +157,7 @@ class CameraController(context: Context) {
                 val exposureState = bound.cameraInfo.exposureState
                 val iso = camera2Info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
                 val exposure = camera2Info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
-                val minFocus = camera2Info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+                val minFocus = manualFocusLimit(camera2Info)
                 onReady(CameraCapabilities(
                     hasFlash = bound.cameraInfo.hasFlashUnit(),
                     minZoom = zoom?.minZoomRatio ?: 1f,
@@ -145,7 +169,7 @@ class CameraController(context: Context) {
                     minIso = iso?.lower ?: 0,
                     maxIso = iso?.upper ?: 0,
                     minExposureNanos = exposure?.lower ?: 0L,
-                    maxExposureNanos = exposure?.upper ?: 0L,
+                    maxExposureNanos = minOf(exposure?.upper ?: 0L, MAX_MANUAL_SHUTTER_NS),
                     minFocusDistance = minFocus,
                 ))
             } catch (e: Exception) {
@@ -156,9 +180,23 @@ class CameraController(context: Context) {
 
     private fun supportsManual(info: Camera2CameraInfo): Boolean {
         val capabilities = info.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+        val aeOffAvailable = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES)
+            ?.contains(CaptureRequest.CONTROL_AE_MODE_OFF) == true
         return capabilities?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true &&
+            aeOffAvailable &&
             info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) != null &&
             info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE) != null
+    }
+
+    /**
+     * Closest manual focus distance in diopters, or 0 when manual focus must not be offered
+     * (fixed-focus lens, or the camera cannot switch autofocus off).
+     */
+    private fun manualFocusLimit(info: Camera2CameraInfo): Float {
+        val minFocus = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+        val afOffAvailable = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+            ?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) == true
+        return if (afOffAvailable) minFocus else 0f
     }
 
     private fun applyManualOptions(
@@ -169,7 +207,7 @@ class CameraController(context: Context) {
     ) {
         val isoRange = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) ?: return
         val timeRange = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE) ?: return
-        val minFocus = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+        val minFocus = manualFocusLimit(info)
 
         val iso = settings.iso.coerceIn(isoRange.lower, isoRange.upper)
         val exposure = settings.exposureTimeNanos.coerceIn(timeRange.lower, timeRange.upper)
@@ -233,19 +271,21 @@ class CameraController(context: Context) {
         previewView: PreviewView,
         x: Float,
         y: Float,
-        onComplete: () -> Unit = {},
+        onComplete: (focused: Boolean) -> Unit = {},
         onFailure: (String) -> Unit = {},
     ) {
         val active = camera ?: return
         try {
             val point = previewView.meteringPointFactory.createPoint(x, y)
-            val future = active.cameraControl.startFocusAndMetering(
-                FocusMeteringAction.Builder(point).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
-            )
+            val action = FocusMeteringAction.Builder(point).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
+            if (!active.cameraInfo.isFocusMeteringSupported(action)) {
+                onFailure("Tap to focus is not supported by this camera.")
+                return
+            }
+            val future = active.cameraControl.startFocusAndMetering(action)
             future.addListener({
                 try {
-                    future.get()
-                    onComplete()
+                    onComplete(future.get().isFocusSuccessful)
                 } catch (e: Exception) {
                     onFailure(e.cause?.localizedMessage ?: "Tap to focus is unavailable.")
                 }
@@ -255,7 +295,27 @@ class CameraController(context: Context) {
         }
     }
 
-    fun takePhoto(onSaved: (Uri) -> Unit, onFailure: (String) -> Unit) {
+    /** Reads ISO and shutter speed back from the saved JPEG so manual exposure can be checked on real output. */
+    private fun describeExif(uri: Uri): String? = try {
+        appContext.contentResolver.openInputStream(uri)?.use { stream ->
+            val exif = ExifInterface(stream)
+            val iso = exif.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+            val seconds = exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)?.toDoubleOrNull()
+            val parts = buildList {
+                if (iso != null) add("ISO $iso")
+                if (seconds != null && seconds > 0) add(formatShutterNanos((seconds * 1_000_000_000.0).toLong()))
+            }
+            if (parts.isEmpty()) null else "file EXIF " + parts.joinToString(" · ")
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Captures a photo. When [verifyManual] is true the saved file's EXIF ISO/shutter are read back and
+     * passed to [onSaved] so manual exposure can be checked against the real output.
+     */
+    fun takePhoto(verifyManual: Boolean, onSaved: (Uri, String?) -> Unit, onFailure: (String) -> Unit) {
         val capture = imageCapture ?: return onFailure("Camera is not ready yet.")
         val name = "PIXORA_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         val values = ContentValues().apply {
@@ -279,7 +339,14 @@ class CameraController(context: Context) {
                             put(MediaStore.Images.Media.IS_PENDING, 0)
                         }, null, null)
                     }
-                    onSaved(uri)
+                    if (verifyManual) {
+                        ioExecutor.execute {
+                            val note = describeExif(uri)
+                            mainExecutor.execute { onSaved(uri, note) }
+                        }
+                    } else {
+                        onSaved(uri, null)
+                    }
                 } catch (e: Exception) {
                     resolver.delete(uri, null, null)
                     onFailure(e.localizedMessage ?: "Could not finalize the saved photo.")

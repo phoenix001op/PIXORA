@@ -93,4 +93,11 @@ dependencies {
 
     // Stage 3: reads ISO / shutter back from saved JPEGs to verify manual exposure.
     implementation(libs.androidx.exifinterface)
+
+    // Stage 4: on-device face and object detection (models are bundled, no network needed).
+    implementation(libs.mlkit.face.detection)
+    implementation(libs.mlkit.object.detection)
+
+    // Unit tests for the pure composition / tracking logic in ai/.
+    testImplementation(libs.junit)
 }

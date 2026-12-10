@@ -18,6 +18,21 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step F — Stage 4: pure logic for geometry, tracking, hints (+ unit tests in CI)
+- **Why first:** detection results are only useful if they land on the right pixel of the preview and the hint text is derived from real numbers. That math has no Android dependency, so it is written and tested before any ML Kit code.
+- **New files (`ai/`):**
+  - `detection/DetectedSubject.kt`: `NormBox` (frame coordinates, 0..1, deliberately NOT clamped so "cut off" is detectable), `SubjectKind` (FACE, OBJECT), `DetectedSubject`.
+  - `detection/FrameGeometry.kt`: maps ML Kit boxes (upright, rotated image) into the preview frame using the ImageProxy `cropRect` + `rotationDegrees`, with front-camera mirroring. Relies on the shared ViewPort: the analysis crop rect equals the preview frame.
+  - `tracking/SubjectTracker.kt`: follow one selected subject (ML Kit tracking id first, IoU / centre distance fallback), smoothing, `stale` while missing, `Lost` reported once after 1.5 s. Never keeps a lost subject alive.
+  - `tracking/FocusAimPolicy.kt`: throttles focus re-aim (moved >= 0.08 of frame AND >= 1.2 s since last).
+  - `composition/CompositionAdvisor.kt`: hints from real boxes only. Order: cut off at an edge > too close/too far > face headroom > alignment to thirds/centre > "Good composition.". No subject = no hint.
+  - `composition/HintStabilizer.kt`: a new hint must hold 450 ms before it replaces the shown one; cleared after 700 ms with no subject. Stops flicker.
+- **Thresholds (tunable, all in `CompositionAdvisor`):** edge margin 1%; face too close > 45% of frame area, too far < 1.2%; object too close > 70%, too far < 1.5%; face headroom < 6% or top > 40%; alignment tolerance 0.08 of frame width around 1/3, 1/2, 2/3. These are heuristics, not learned values; adjust after device testing.
+- **Tests:** `app/src/test/java/com/framed/app/ai/**` (JUnit 4, 40+ cases). CI now runs `./gradlew testDebugUnitTest assembleDebug`, and the failure annotation also greps `FAILED` / `AssertionError`.
+- **Dependencies added:** `junit` (test), ML Kit face-detection + object-detection (declared in the catalog earlier, now wired in `app/build.gradle.kts`; models are bundled, no network).
+- **Verification:** expected values were derived by hand from the code (rotation maths for 90/180/270, mirror, partial crop). Not run locally (no Gradle/Android SDK in the cloud sandbox); CI result is recorded in the next step's entry.
+- **Not verified:** that CameraX really reports the ViewPort crop in `ImageProxy.cropRect` for ImageAnalysis on every device (checked on device in Step G).
+
 ### Step E — Stage 4 started: spec + composition guides (grid, level)
 - Stage 4 spec and acceptance checklist added to this file (see "Stage 4"). Scope = all four parts because the owner asked to "complete stage 4" without narrowing it.
 - New `ui/camera/CompositionOverlays.kt`: `GridOverlay` (lines at 1/3 and 2/3 of the exact-ratio preview frame) and `LevelIndicator` (accelerometer; roll measured from the nearest upright orientation so it works in portrait and landscape; horizon line rotates against tilt, turns green within 1 degree; hidden with a message when the phone is flat or has no accelerometer).

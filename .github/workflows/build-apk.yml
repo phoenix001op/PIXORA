@@ -25,18 +25,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build PIXORA debug APK
+      - name: Unit tests and build PIXORA debug APK
         run: |
           chmod +x ./gradlew
           set -o pipefail
-          ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee build.log
 
       # Publishes compile errors as readable check-run annotations so a failed build can be
       # diagnosed without downloading logs (the annotations API is public for public repos).
       - name: Annotate build errors
         if: failure()
         run: |
-          errs=$(grep -E '^e: |error:|What went wrong' -A2 build.log | head -60 || true)
+          errs=$(grep -E '^e: |error:|What went wrong|FAILED|AssertionError' -A2 build.log | head -80 || true)
           errs="${errs//'%'/'%25'}"
           errs="${errs//$'\r'/'%0D'}"
           errs="${errs//$'\n'/'%0A'}"

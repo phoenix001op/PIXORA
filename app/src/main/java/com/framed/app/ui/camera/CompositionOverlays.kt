@@ -7,10 +7,12 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +34,29 @@ import kotlin.math.sqrt
 private val GuideAmber = Color(0xFFFFD180)
 private val GuideGreen = Color(0xFF9FE3B0)
 
+/** Pure angle helpers. The level repeats every 90 degrees because portrait and landscape are both upright. */
+internal object LevelMath {
+    fun uprightDegrees(ax: Float, ay: Float): Float {
+        var degrees = Math.toDegrees(atan2(ax.toDouble(), ay.toDouble())).toFloat() % 90f
+        if (degrees > 45f) degrees -= 90f
+        if (degrees < -45f) degrees += 90f
+        return degrees
+    }
+
+    /** Smallest signed difference for a 90-degree-periodic upright orientation. */
+    fun delta(degrees: Float, reference: Float): Float {
+        var result = (degrees - reference) % 90f
+        if (result > 45f) result -= 90f
+        if (result < -45f) result += 90f
+        return result
+    }
+
+    fun smooth(previous: Float?, target: Float, gain: Float = 0.22f): Float {
+        if (previous == null) return target
+        return previous + gain.coerceIn(0f, 1f) * delta(target, previous)
+    }
+}
+
 /** Rule-of-thirds grid. Drawn over the preview frame, so lines are at exactly 1/3 and 2/3 of what is saved. */
 @Composable
 fun GridOverlay(modifier: Modifier = Modifier) {
@@ -48,47 +73,53 @@ fun GridOverlay(modifier: Modifier = Modifier) {
 }
 
 /**
- * Horizon level driven by the accelerometer. The line rotates against the phone's tilt (like a real
- * horizon) and turns green within 1 degree of level. Tilt is measured from the nearest upright
- * orientation, so it works in portrait and landscape. Hidden with an explanation when the phone lies
- * flat, and replaced by a message when the device has no accelerometer.
+ * Calibrated accelerometer level. For best accuracy, place the phone on a known-level surface and
+ * tap Calibrate. Gravity sensor is preferred to reduce hand-motion noise; accelerometer is fallback.
  */
 @Composable
 fun LevelIndicator(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val sensorManager = remember(context) { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
-    val accelerometer = remember(sensorManager) { sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
+    val sensorManager = remember(context) {
+        context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    }
+    val gravitySensor = remember(sensorManager) {
+        sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    }
+    var rawRoll by remember { mutableStateOf<Float?>(null) }
     var roll by remember { mutableStateOf<Float?>(null) }
-    val available = sensorManager != null && accelerometer != null
+    var calibrationOffset by remember { mutableStateOf(0f) }
+    val available = sensorManager != null && gravitySensor != null
 
     if (available) {
-        DisposableEffect(sensorManager, accelerometer) {
+        DisposableEffect(sensorManager, gravitySensor) {
             var smoothed: Float? = null
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
                     val ax = event.values[0]
                     val ay = event.values[1]
                     val az = event.values[2]
-                    val g = sqrt(ax * ax + ay * ay + az * az)
-                    if (g < 1f || abs(az) / g > 0.9f) {
-                        // Lying flat or no usable gravity: a horizon is meaningless.
+                    val magnitude = sqrt(ax * ax + ay * ay + az * az)
+                    val uprightGravity = sqrt(ax * ax + ay * ay)
+
+                    // A useful roll cannot be calculated when the screen is facing straight up/down.
+                    if (magnitude < 1f || uprightGravity / magnitude < 0.18f) {
                         smoothed = null
+                        rawRoll = null
                         roll = null
                         return
                     }
-                    var deg = Math.toDegrees(atan2(ax.toDouble(), ay.toDouble())).toFloat()
-                    deg %= 90f
-                    if (deg > 45f) deg -= 90f
-                    if (deg < -45f) deg += 90f
-                    val previous = smoothed
-                    val next = if (previous == null) deg else previous + 0.25f * (deg - previous)
-                    smoothed = next
-                    roll = next
+
+                    val raw = LevelMath.uprightDegrees(ax, ay)
+                    rawRoll = raw
+                    val corrected = LevelMath.delta(raw, calibrationOffset)
+                    smoothed = LevelMath.smooth(smoothed, corrected)
+                    roll = smoothed
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
             }
-            sensorManager!!.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+            sensorManager!!.registerListener(listener, gravitySensor, SensorManager.SENSOR_DELAY_UI)
             onDispose { sensorManager.unregisterListener(listener) }
         }
     }
@@ -109,15 +140,45 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = {
+                    rawRoll?.let {
+                        calibrationOffset = it
+                        roll = 0f
+                    }
+                },
+                enabled = available && rawRoll != null,
+            ) { Text("Calibrate") }
+            TextButton(
+                onClick = {
+                    calibrationOffset = 0f
+                    roll = null
+                },
+                enabled = available,
+            ) { Text("Reset") }
+            if (tilt != null) {
+                Text(
+                    text = "${if (tilt > 0f) "+" else ""}${"%.1f".format(java.util.Locale.US, tilt)}°",
+                    color = if (abs(tilt) < 1f) GuideGreen else Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+
         val note = when {
-            !available -> "This device has no level sensor."
+            !available -> "This device has no usable level sensor."
             tilt == null -> "Hold the phone upright to use the level."
             else -> null
         }
         if (note != null) {
             Text(
                 note,
-                Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
             )

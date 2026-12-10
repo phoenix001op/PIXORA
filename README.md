@@ -2,7 +2,7 @@
 
 A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
-**Status: Stage 1 complete; Stage 2 and Stage 3 implementations committed.** Stage 2 and Stage 3 still require physical-device validation. Stage 3 includes a correction to restore automatic exposure/focus after manual mode and reapply supported controls after camera rebinding. The latest debug build passed in GitHub Actions (run 48340613347); physical-device validation remains pending, because a successful compile does not prove camera behavior on a device.
+**Status: Stage 1 complete; Stage 2 and Stage 3 implemented in code, not yet device-tested.** The latest debug build passes in GitHub Actions (run 48497535301). Recent changes: the aspect ratio now uses one shared CameraX ViewPort so the preview frame matches the saved photo; tap-to-focus reports real success or failure; manual ISO/shutter/focus are stricter about device support and the saved photo's EXIF is read back to verify them. Neither stage is marked complete until the checklists in [NOTES.md](NOTES.md) pass on a physical phone, because a successful compile does not prove camera behavior.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ navigation/  Destination, PixoraRoot
 |---|---|---|
 | 1 | Project, architecture, theme, navigation | Done |
 | 2 | Live CameraX preview and capture | Implemented (physical-device validation pending) |
-| 3 | Camera controls, aspect ratios, manual controls | Implemented in code (latest CI build passed; physical-device validation pending) |
+| 3 | Camera controls, aspect ratios, manual controls | Implemented in code (CI passes; physical-device validation pending) |
 | 4 | AI composition, subject detection and tracking | Planned |
 | 5 | Film presets and image processing | Planned |
 | 6 | Photo editor | Planned |

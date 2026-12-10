@@ -3,7 +3,10 @@ package com.framed.app.data.camera
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Build
@@ -11,6 +14,7 @@ import android.provider.MediaStore
 import android.view.Surface
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -60,6 +64,9 @@ data class CameraCapabilities(
     val minFocusDistance: Float = 0f,
 )
 
+/** What the camera's automatic mode was using on the latest preview frame. Used to seed manual mode. */
+data class AutoSnapshot(val iso: Int?, val exposureNanos: Long?, val focusDiopters: Float?)
+
 data class ManualCameraSettings(
     val enabled: Boolean = false,
     val iso: Int = 100,
@@ -76,6 +83,26 @@ class CameraController(context: Context) {
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
     private var generation = 0
+
+    @Volatile
+    private var autoSnapshot: AutoSnapshot? = null
+
+    private val snapshotCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: android.hardware.camera2.CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            autoSnapshot = AutoSnapshot(
+                iso = result.get(CaptureResult.SENSOR_SENSITIVITY),
+                exposureNanos = result.get(CaptureResult.SENSOR_EXPOSURE_TIME),
+                focusDiopters = result.get(CaptureResult.LENS_FOCUS_DISTANCE),
+            )
+        }
+    }
+
+    /** Latest exposure/focus the camera chose on its own, so Manual can start from the same brightness. */
+    fun autoSnapshot(): AutoSnapshot? = autoSnapshot
 
     fun bind(
         lifecycleOwner: LifecycleOwner,
@@ -117,6 +144,7 @@ class CameraController(context: Context) {
                     )
                     .build()
                 val previewBuilder = Preview.Builder().setResolutionSelector(resolutionSelector)
+                Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(snapshotCallback)
                 val captureBuilder = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                     .setResolutionSelector(resolutionSelector)
@@ -242,6 +270,7 @@ class CameraController(context: Context) {
 
     fun unbind() {
         generation++
+        autoSnapshot = null
         provider?.unbindAll()
         provider = null
         camera = null

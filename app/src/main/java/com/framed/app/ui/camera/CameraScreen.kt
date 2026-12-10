@@ -401,12 +401,14 @@ private fun LiveCameraScreen() {
                         if (enabled) {
                             flashMode = ImageCapture.FLASH_MODE_OFF
                             controller.setFlashMode(ImageCapture.FLASH_MODE_OFF)
+                            // Start from what automatic mode was using so the picture does not suddenly go dark.
+                            val auto = controller.autoSnapshot()
                             manualSettings = manualSettings.copy(
                                 enabled = true,
-                                iso = manualSettings.iso.coerceIn(panelCaps.minIso, panelCaps.maxIso),
-                                exposureTimeNanos = manualSettings.exposureTimeNanos
+                                iso = (auto?.iso ?: 400).coerceIn(panelCaps.minIso, panelCaps.maxIso),
+                                exposureTimeNanos = (auto?.exposureNanos ?: 33_333_333L)
                                     .coerceIn(panelCaps.minExposureNanos, panelCaps.maxExposureNanos),
-                                focusDistance = manualSettings.focusDistance.coerceIn(0f, panelCaps.minFocusDistance),
+                                focusDistance = (auto?.focusDiopters ?: 0f).coerceIn(0f, panelCaps.minFocusDistance),
                             )
                         } else {
                             manualSettings = manualSettings.copy(enabled = false)

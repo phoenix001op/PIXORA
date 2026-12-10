@@ -18,6 +18,11 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step D — Manual mode started far too dark (user screenshot)
+- **Finding:** a user screenshot after Step C showed no error: the camera was running and the scene was faintly visible, but extremely dark right after enabling Manual. Cause: manual mode seeded fixed values (ISO 100, 10 ms) which are far too dark indoors, so it looked like a black screen. (The earlier black screen *with an error* was the old rebind design; see Step C.)
+- **Fix:** `CameraController` now records the automatic ISO / exposure time / focus distance from live capture results (`Camera2Interop.Extender` session capture callback on `Preview`) and `autoSnapshot()` exposes them. Enabling Manual seeds the sliders from that snapshot (fallback ISO 400, 1/30 s), so the picture keeps the same brightness when you switch to Manual. Sliders then adjust from there.
+- **Not verified on device.** If Manual still looks wrong, check the sliders' ISO/shutter against the EXIF line shown after a photo.
+
 ### Step C — Normal-camera layout, pinch zoom, Advanced button, manual-mode black screen
 - **Layout:** `CameraScreen.kt` rewritten. Compact top bar (`PIXORA`, ratio pill that cycles 4:3 / 16:9 / 1:1, flash when supported, switch-camera, then the **Advanced (tune) button on the far right, next to switch-camera**). The preview takes all remaining space with the exact-ratio frame inside it; the only thing at the bottom is the shutter. Zoom, exposure and manual controls live in an overlay panel opened by the Advanced button, so the bottom stays clear. Status/focus messages are short-lived toasts floating over the preview (no layout jumping).
 - **Pinch to zoom:** a transparent gesture layer over the preview uses `detectTransformGestures` (zoom clamped to the active camera's min/max) and a second `pointerInput` for tap-to-focus. A zoom pill (e.g. `2.3×`) shows while zoomed. The Advanced panel zoom slider stays in sync.

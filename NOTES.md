@@ -26,6 +26,7 @@ Each entry: what changed, how it was verified, what is still unverified. CI = Gi
 - **Manual values are verified on real output:** in manual mode, after saving, the JPEG's EXIF ISO and exposure time are read back and appended to the "Photo saved" message (`file EXIF ISO … · 1/… s`). If the numbers do not match the sliders on a device, manual exposure is NOT applying to still capture on that device — record this in the device test log.
 - **Lenses:** `bind` reports which lenses exist (`onLenses`). The switch-camera button is hidden unless both exist; if the requested lens is missing but the other exists the screen switches to it. Devices with no camera at all get "This device does not have a camera." (`FEATURE_CAMERA_ANY` check).
 - Status colour no longer compares full strings (`startsWith` on the saved message).
+- EXIF reading uses `androidx.exifinterface` (alias already in `libs.versions.toml`, now an `implementation` dependency); the framework `android.media.ExifInterface` lacks `TAG_PHOTOGRAPHIC_SENSITIVITY`. First CI attempt (run 48497354394) failed on exactly that; the new annotation step surfaced the error.
 - **Not verified:** everything above is compile-checked only (see CI entry below). Needs a physical device.
 
 ### Step A — Aspect ratio fix + CI error annotations

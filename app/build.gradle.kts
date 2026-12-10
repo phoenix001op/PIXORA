@@ -90,4 +90,7 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+
+    // Stage 3: reads ISO / shutter back from saved JPEGs to verify manual exposure.
+    implementation(libs.androidx.exifinterface)
 }

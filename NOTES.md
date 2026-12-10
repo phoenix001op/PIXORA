@@ -18,6 +18,12 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step E — Stage 4 started: spec + composition guides (grid, level)
+- Stage 4 spec and acceptance checklist added to this file (see "Stage 4"). Scope = all four parts because the owner asked to "complete stage 4" without narrowing it.
+- New `ui/camera/CompositionOverlays.kt`: `GridOverlay` (lines at 1/3 and 2/3 of the exact-ratio preview frame) and `LevelIndicator` (accelerometer; roll measured from the nearest upright orientation so it works in portrait and landscape; horizon line rotates against tilt, turns green within 1 degree; hidden with a message when the phone is flat or has no accelerometer).
+- Advanced panel gained a "Composition aids" section with Grid and Level switches (in-memory only; persistence is Stage 9).
+- **Not verified on device.**
+
 ### Step D — Manual mode started far too dark (user screenshot)
 - **Finding:** a user screenshot after Step C showed no error: the camera was running and the scene was faintly visible, but extremely dark right after enabling Manual. Cause: manual mode seeded fixed values (ISO 100, 10 ms) which are far too dark indoors, so it looked like a black screen. (The earlier black screen *with an error* was the old rebind design; see Step C.)
 - **Fix:** `CameraController` now records the automatic ISO / exposure time / focus distance from live capture results (`Camera2Interop.Extender` session capture callback on `Preview`) and `autoSnapshot()` exposes them. Enabling Manual seeds the sliders from that snapshot (fallback ISO 400, 1/30 s), so the picture keeps the same brightness when you switch to Manual. Sliders then adjust from there.
@@ -207,6 +213,40 @@ All items above were reported as passing on a physical phone by the owner on 202
 2. Known gaps carried over (not bugs): no front-camera screen flash; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds detection overlays and more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist; the no-camera-hardware message is untested.
 3. Optional: record the test phone's model and Android version in the device test log.
 4. Keep the rules: no fake features, update this file after each step, CI must pass (`assembleDebug`), and read the annotations on a failed CI run for compile errors.
+
+---
+
+## Stage 4 — Composition aids, subject detection and tracking
+
+**Status: In progress. Not complete until the checklist below passes on a physical device.**
+
+### Scope decision
+README only said "AI composition, subject detection and tracking". The owner asked to "complete stage 4" without choosing options, so the agreed default scope is all four parts below. Everything must be real, on-device and genuinely working; nothing is mocked.
+
+1. **Composition guides:** rule-of-thirds grid and a level/horizon indicator driven by the accelerometer. Each is a toggle in the Advanced panel.
+2. **Face detection:** ML Kit face detector on live preview frames; boxes drawn aligned with the preview frame (toggle).
+3. **Subject detection and tracking:** ML Kit object detector in stream mode with tracking IDs. Tap a detected subject to track it; the box follows it and camera focus/metering is re-aimed at it (throttled). A lost subject is reported, not faked.
+4. **Composition hints:** computed from real detections only (subject cut off at an edge, too small / too large in frame, headroom for faces, centred vs rule-of-thirds). No subject detected means no hint.
+
+### Rules for this stage
+- ML Kit models are bundled in the app (no network). Analysis frames are never stored or uploaded.
+- Analysis runs only while at least one detection feature is switched on.
+- Detection overlays must align with the preview frame at 4:3, 16:9 and 1:1 (`CameraController` shares one `ViewPort`; overlay coordinates are in PreviewView/frame pixels).
+- Pure logic (composition hints, tracking selection) lives in `ai/` with no Android UI dependencies and has JUnit tests that CI runs.
+- Toggles are in-memory only for now; persistence comes with Settings (Stage 9).
+- Planned layout: `ai/detection/` (detector wrapper + result types), `ai/composition/` (hint logic), `ai/tracking/` (tracked-subject selection), `ui/camera/CompositionOverlays.kt` (grid, level, boxes, hint chip).
+
+### Stage 4 acceptance checklist
+- [ ] Rule-of-thirds grid toggles on/off and lines sit at exactly 1/3 and 2/3 of the preview frame at every ratio.
+- [ ] Level indicator moves with the phone, turns green near level, and is hidden/explained when the phone is flat or has no sensor.
+- [ ] Face boxes appear on real faces and line up with them in the preview (rear and front camera, all three ratios).
+- [ ] Object detection finds real subjects; tapping one selects it and the box follows it as it moves.
+- [ ] Tracked subject re-aims focus; losing the subject shows a message instead of a stale box.
+- [ ] Composition hints appear only when a subject is detected and match what is on screen.
+- [ ] Turning every detection feature off stops analysis (no boxes, no hints, no CPU use).
+- [ ] Photo capture, zoom, focus, ratios and manual mode from Stage 2/3 still work with detection on.
+- [ ] `./gradlew assembleDebug` and unit tests succeed in GitHub Actions.
+- [ ] Physical-device test result is recorded in the device test log.
 
 ---
 

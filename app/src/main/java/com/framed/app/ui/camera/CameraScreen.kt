@@ -115,6 +115,8 @@ private fun LiveCameraScreen() {
     var zoom by remember { mutableStateOf(1f) }
     var exposure by remember { mutableStateOf(0f) }
     var advancedOpen by remember { mutableStateOf(false) }
+    var gridOn by remember { mutableStateOf(false) }
+    var levelOn by remember { mutableStateOf(false) }
     var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
     var focusMessage by remember { mutableStateOf<String?>(null) }
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
@@ -293,6 +295,10 @@ private fun LiveCameraScreen() {
             ) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
+                // Composition aids (Stage 4). Drawn over the exact-ratio frame, so they match what is saved.
+                if (gridOn) GridOverlay(Modifier.fillMaxSize())
+                if (levelOn) LevelIndicator(Modifier.fillMaxSize())
+
                 // Transparent gesture layer: pinch to zoom, tap to focus.
                 Box(
                     Modifier
@@ -415,6 +421,10 @@ private fun LiveCameraScreen() {
                             statusMessage = "Automatic exposure and focus restored."
                         }
                     },
+                    gridOn = gridOn,
+                    onGrid = { gridOn = it },
+                    levelOn = levelOn,
+                    onLevel = { levelOn = it },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
                 )
             }
@@ -459,6 +469,10 @@ private fun AdvancedPanel(
     manual: ManualCameraSettings,
     onManual: (ManualCameraSettings) -> Unit,
     onManualToggle: (Boolean) -> Unit,
+    gridOn: Boolean,
+    onGrid: (Boolean) -> Unit,
+    levelOn: Boolean,
+    onLevel: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier.fillMaxWidth(), color = Color(0xEB121212), shape = RoundedCornerShape(16.dp)) {
@@ -478,6 +492,18 @@ private fun AdvancedPanel(
                     onValueChange = onExposure,
                     valueRange = caps.exposureMin.toFloat()..caps.exposureMax.toFloat(),
                 )
+            }
+
+            Text("Composition aids", color = Color.White, style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("Grid (rule of thirds)", color = Color.White)
+                Switch(checked = gridOn, onCheckedChange = onGrid)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("Level", color = Color.White)
+                Switch(checked = levelOn, onCheckedChange = onLevel)
             }
 
             if (!caps.supportsManualSensor) {

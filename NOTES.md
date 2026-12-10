@@ -14,6 +14,17 @@ This is the project handoff for the next development session. Read it before cha
 - `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
 - `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
 
+## Development log (newest first — add an entry after every step)
+
+Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
+
+### Step A — Aspect ratio fix + CI error annotations
+- **Bug found:** preview box was a fixed 160–260dp-tall landscape rectangle whatever ratio was chosen, and the photo was cropped separately with `ImageCapture.setCropAspectRatio(Rational(4,3))` (landscape-oriented ratio on a portrait phone). Preview and saved photo could not match.
+- **Fix:** new `data/camera/CameraAspect.kt` (4:3, 16:9, 1:1; labels follow phone convention, so portrait 4:3 is 3 wide x 4 tall). `CameraController.bind` now builds one CameraX `ViewPort` (orientation-aware ratio, `FILL_CENTER`) shared by `Preview` and `ImageCapture` through a `UseCaseGroup`, and requests the matching sensor stream (16:9 stream for 16:9, 4:3 stream for 4:3 and 1:1). `setCropAspectRatio` was removed.
+- `CameraScreen` preview frame uses `Modifier.aspectRatio(aspect.widthOverHeight(portrait))`, so the on-screen frame equals the saved crop. The outer vertical scroll was removed (a weighted preview needs bounded height); controls now scroll inside a bounded 200dp panel so preview and shutter always stay visible. Orientation changes rebind with the new ratio.
+- CI workflow now tees the Gradle log and, on failure, publishes compile errors as a check-run annotation (readable with `curl https://api.github.com/repos/phoenix001op/PIXORA/check-runs/<id>/annotations`). No local Gradle/Android SDK is available in the cloud sandbox, so CI is the only compile check there.
+- **Not verified:** physical-device framing match (preview vs saved JPEG) for each ratio on rear and front cameras.
+
 ## Implementation rules
 
 1. Implement real functionality. Never show controls that do nothing or claim support the active camera does not have.

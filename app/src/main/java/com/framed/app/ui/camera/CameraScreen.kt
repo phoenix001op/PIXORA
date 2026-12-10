@@ -3,7 +3,7 @@ package com.framed.app.ui.camera
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Rational
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -48,8 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,14 +60,13 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.framed.app.R
+import com.framed.app.data.camera.CameraAspect
 import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
 import com.framed.app.data.camera.ManualCameraSettings
 import com.framed.app.ui.components.PermissionGate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-
-private data class AspectChoice(val label: String, val ratio: Rational, val previewRatio: Float)
 
 @Composable
 fun CameraScreen() {
@@ -87,13 +88,9 @@ private fun LiveCameraScreen() {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
-    val ratios = remember {
-        listOf(
-            AspectChoice("4:3", Rational(4, 3), 4f / 3f),
-            AspectChoice("16:9", Rational(16, 9), 16f / 9f),
-            AspectChoice("1:1", Rational(1, 1), 1f),
-        )
-    }
+    val ratios = remember { CameraAspect.entries.toList() }
+    // Preview frame and saved photo share this orientation-aware ratio (see CameraAspect).
+    val portrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var aspect by remember { mutableStateOf(ratios[0]) }
@@ -143,7 +140,7 @@ private fun LiveCameraScreen() {
         else statusMessage = context.getString(R.string.camera_storage_permission_denied)
     }
 
-    DisposableEffect(controller, previewView, lifecycleOwner, lensFacing, aspect, manualSettings) {
+    DisposableEffect(controller, previewView, lifecycleOwner, lensFacing, aspect, portrait, manualSettings) {
         cameraReady = false
         capabilities = null
         cameraError = null
@@ -151,7 +148,8 @@ private fun LiveCameraScreen() {
             lifecycleOwner = lifecycleOwner,
             previewView = previewView,
             lensFacing = lensFacing,
-            aspectRatio = aspect.ratio,
+            aspect = aspect,
+            portrait = portrait,
             manualSettings = manualSettings,
             onReady = { caps ->
                 capabilities = caps
@@ -196,7 +194,7 @@ private fun LiveCameraScreen() {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -251,9 +249,16 @@ private fun LiveCameraScreen() {
             }
         }
 
+        // The frame below has exactly the selected ratio, so what you see is what gets saved.
         Box(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 260.dp)
-                .background(Color(0xFF151515), RoundedCornerShape(12.dp)),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+        Box(
+            modifier = Modifier
+                .aspectRatio(aspect.widthOverHeight(portrait))
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF151515)),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
@@ -292,7 +297,10 @@ private fun LiveCameraScreen() {
                 }
             }
         }
+        }
 
+        // Controls scroll inside a bounded panel so the preview and shutter always stay on screen.
+        Column(Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
         val caps = capabilities
         if (caps != null && cameraReady) {
             if (caps.maxZoom > caps.minZoom) {
@@ -375,6 +383,7 @@ private fun LiveCameraScreen() {
                         color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
         }
 
         Spacer(Modifier.height(4.dp))

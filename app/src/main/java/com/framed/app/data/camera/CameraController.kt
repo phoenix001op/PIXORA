@@ -7,7 +7,7 @@ import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
-import android.util.Rational
+import android.view.Surface
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.core.Camera
@@ -16,6 +16,10 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -61,7 +65,8 @@ class CameraController(context: Context) {
         lifecycleOwner: LifecycleOwner,
         previewView: PreviewView,
         lensFacing: Int,
-        aspectRatio: Rational,
+        aspect: CameraAspect,
+        portrait: Boolean,
         manualSettings: ManualCameraSettings,
         onReady: (CameraCapabilities) -> Unit,
         onError: (String) -> Unit,
@@ -79,9 +84,18 @@ class CameraController(context: Context) {
                     return@addListener
                 }
 
-                val previewBuilder = Preview.Builder()
+                // Both use cases request the same sensor stream ratio; the ViewPort below then crops
+                // Preview and ImageCapture identically (see CameraAspect).
+                val resolutionSelector = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(
+                        if (aspect.wideStream) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                        else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                    )
+                    .build()
+                val previewBuilder = Preview.Builder().setResolutionSelector(resolutionSelector)
                 val captureBuilder = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setResolutionSelector(resolutionSelector)
 
                 val activeInfo = selector.filter(cameraProvider.availableCameraInfos).firstOrNull()
                     ?: throw IllegalStateException("No compatible camera was found.")
@@ -96,9 +110,21 @@ class CameraController(context: Context) {
                 val preview = previewBuilder.build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
-                val capture = captureBuilder.build().also { it.setCropAspectRatio(aspectRatio) }
+                val capture = captureBuilder.build()
+
+                // One shared ViewPort: the saved photo is cropped to exactly what the preview shows.
+                val viewPort = ViewPort.Builder(
+                    aspect.toRational(portrait),
+                    previewView.display?.rotation ?: Surface.ROTATION_0,
+                ).setScaleType(ViewPort.FILL_CENTER).build()
+                val useCases = UseCaseGroup.Builder()
+                    .setViewPort(viewPort)
+                    .addUseCase(preview)
+                    .addUseCase(capture)
+                    .build()
+
                 cameraProvider.unbindAll()
-                val bound = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
+                val bound = cameraProvider.bindToLifecycle(lifecycleOwner, selector, useCases)
                 provider = cameraProvider
                 camera = bound
                 imageCapture = capture

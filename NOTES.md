@@ -18,6 +18,13 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step C — Normal-camera layout, pinch zoom, Advanced button, manual-mode black screen
+- **Layout:** `CameraScreen.kt` rewritten. Compact top bar (`PIXORA`, ratio pill that cycles 4:3 / 16:9 / 1:1, flash when supported, switch-camera, then the **Advanced (tune) button on the far right, next to switch-camera**). The preview takes all remaining space with the exact-ratio frame inside it; the only thing at the bottom is the shutter. Zoom, exposure and manual controls live in an overlay panel opened by the Advanced button, so the bottom stays clear. Status/focus messages are short-lived toasts floating over the preview (no layout jumping).
+- **Pinch to zoom:** a transparent gesture layer over the preview uses `detectTransformGestures` (zoom clamped to the active camera's min/max) and a second `pointerInput` for tap-to-focus. A zoom pill (e.g. `2.3×`) shows while zoomed. The Advanced panel zoom slider stays in sync.
+- **Manual-mode black screen (reported by the user; exact error text was not available, so the cause is inferred, not reproduced):** the old design rebound the whole camera every time Manual was toggled or Apply was pressed, with Camera2 interop options baked into the `Preview`/`ImageCapture` builders. That rebind is the most likely source of the failed bind and black preview. Manual settings are now applied at runtime by `CameraController.setManual()` via `Camera2CameraControl.setCaptureRequestOptions(...)`, so toggling or dragging a slider never rebinds or restarts the preview, and values apply live (no Apply button). `DisposableEffect` now only rebinds on lens, ratio or orientation changes.
+- If a black screen with an error still appears, the error message text is shown in the preview area: record it here and in the device test log.
+- **Not verified:** pinch feel, panel layout on small/tall screens, whether `Camera2CameraControl` options reach the still-capture request on each device (use the EXIF readback), whether the black screen is actually gone. All need a physical device.
+
 ### Step B — Stage 3 correctness fixes (review of the user-written Stage 3)
 - **Tap-to-focus** always showed "Focus updated" even when focus failed. Now `CameraController.focus` checks `CameraInfo.isFocusMeteringSupported`, reports `FocusMeteringResult.isFocusSuccessful`, and the screen draws a ring at the tap point (amber while focusing, green on lock, red on failure) plus a message. While manual focus is active (autofocus off) taps are ignored with an explanation instead of pretending to focus.
 - **Manual capability gating tightened:** manual exposure now also requires `CONTROL_AE_MODE_OFF` in `CONTROL_AE_AVAILABLE_MODES`; manual focus requires `CONTROL_AF_MODE_OFF` in `CONTROL_AF_AVAILABLE_MODES` plus a positive `LENS_INFO_MINIMUM_FOCUS_DISTANCE`. Otherwise the control is hidden and the camera stays automatic.
@@ -117,7 +124,7 @@ Adapt names to the existing architecture, but keep responsibilities separate.
 - Zoom slider uses the active camera's reported zoom range and applies CameraControl zoom.
 - Exposure compensation is shown only for a non-zero supported range and applies valid compensation indices.
 - Preview taps create CameraX metering points and submit focus/metering actions; failures are surfaced in the preview status.
-- Advanced manual settings are capability-gated using Camera2 characteristics. ISO and exposure-time controls use the reported ranges; manual focus distance is shown only when a positive minimum-focus-distance capability exists. Settings are applied by rebuilding the bound use cases with Camera2 interop options. Automatic mode rebinds without manual overrides.
+- Advanced manual settings are capability-gated using Camera2 characteristics. ISO and exposure-time controls use the reported ranges; manual focus distance is shown only when a positive minimum-focus-distance capability exists. Settings are applied live to the running camera through `Camera2CameraControl` (no rebind; see Step C). Switching manual off calls `clearCaptureRequestOptions()` to restore automatic exposure and focus.
 - Camera capabilities are refreshed after lens changes. Unsupported flash/manual settings are hidden or remain in automatic mode.
 - Camera state and use-case ownership remain in CameraController and CameraScreen; no photo uploads were introduced.
 
@@ -190,7 +197,7 @@ Separate capability discovery from Compose UI. A camera-capabilities model/repos
 1. Install the CI debug APK (Actions run → artifact `PIXORA-debug-APK`) on a physical phone and walk both checklists. Record results in the device test log below (device model, Android version, rear/front, pass/fail per item).
 2. Aspect ratio: for 4:3, 16:9 and 1:1 on rear and front, compare the preview frame with the saved photo in the gallery (same framing? same shape?). If they differ on a device, document it here and adjust the `ViewPort`/stream choice in `CameraController.bind`.
 3. Manual mode: take a photo with Manual enabled; the status line shows `file EXIF ISO … · 1/… s`. Confirm it matches the sliders. A mismatch means Camera2 interop options are not reaching still capture on that device.
-4. Known gaps (not bugs, not done): no pinch-to-zoom; no front-camera screen flash (flash row is hidden when the camera has no flash unit); manual changes need *Apply* and briefly restart the preview; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist.
+4. Known gaps (not bugs, not done): no front-camera screen flash (flash is hidden when the camera has no flash unit); manual-mode values applying to the *saved photo* (not just the preview) is unverified until the EXIF readback is checked on a device; camera UI state still lives in `CameraScreen.kt` (extract a ViewModel before Stage 4 adds more state); `PendingStagePane.kt` stays until Edit/Gallery/Settings exist.
 5. Do not start Stage 4 until both checklists pass on a device.
 
 ---

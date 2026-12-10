@@ -10,7 +10,8 @@ import android.os.Build
 import android.provider.MediaStore
 import android.view.Surface
 import androidx.camera.camera2.interop.Camera2CameraInfo
-import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
@@ -82,7 +83,6 @@ class CameraController(context: Context) {
         lensFacing: Int,
         aspect: CameraAspect,
         portrait: Boolean,
-        manualSettings: ManualCameraSettings,
         onReady: (CameraCapabilities) -> Unit,
         onError: (String) -> Unit,
         onLenses: (hasBack: Boolean, hasFront: Boolean) -> Unit = { _, _ -> },
@@ -125,11 +125,8 @@ class CameraController(context: Context) {
                     ?: throw IllegalStateException("No compatible camera was found.")
                 val camera2Info = Camera2CameraInfo.from(activeInfo)
                 val manualSupported = supportsManual(camera2Info)
-                if (manualSettings.enabled && manualSupported) {
-                    applyManualOptions(previewBuilder, captureBuilder, manualSettings, camera2Info)
-                }
-                // Automatic mode intentionally uses fresh builders with no manual Camera2 overrides.
-                // CameraX can therefore restore its normal auto-exposure and autofocus behavior.
+                // Manual settings are NOT baked into the use cases. They are applied at runtime by
+                // setManual() through Camera2CameraControl, so toggling manual never rebinds the camera.
 
                 val preview = previewBuilder.build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
@@ -199,37 +196,48 @@ class CameraController(context: Context) {
         return if (afOffAvailable) minFocus else 0f
     }
 
-    private fun applyManualOptions(
-        preview: Preview.Builder,
-        capture: ImageCapture.Builder,
-        settings: ManualCameraSettings,
-        info: Camera2CameraInfo,
-    ) {
-        val isoRange = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) ?: return
-        val timeRange = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE) ?: return
-        val minFocus = manualFocusLimit(info)
+    private fun isSuperseded(e: Exception): Boolean =
+        e is CancellationException || e.cause is CancellationException ||
+            e.cause is androidx.camera.core.CameraControl.OperationCanceledException
 
-        val iso = settings.iso.coerceIn(isoRange.lower, isoRange.upper)
-        val exposure = settings.exposureTimeNanos.coerceIn(timeRange.lower, timeRange.upper)
-        val focus = settings.focusDistance.coerceIn(0f, minFocus)
+    /**
+     * Applies manual ISO / shutter / focus distance on the running camera through Camera2CameraControl (no
+     * rebind, so the preview never restarts), or restores automatic exposure and focus when [settings] is
+     * not enabled or the camera has no manual sensor support. Values are clamped to the reported ranges.
+     */
+    fun setManual(settings: ManualCameraSettings, caps: CameraCapabilities, onFailure: (String) -> Unit = {}) {
+        val active = camera ?: return
+        val control = Camera2CameraControl.from(active.cameraControl)
 
-        Camera2Interop.Extender(preview)
-            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-            .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
-            .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposure)
-        Camera2Interop.Extender(capture)
-            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-            .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
-            .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposure)
-        if (minFocus > 0f) {
-            // Disable autofocus only when the device exposes a usable manual focus-distance range.
-            Camera2Interop.Extender(preview)
-                .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
-                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
-            Camera2Interop.Extender(capture)
-                .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
-                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
+        if (!settings.enabled || !caps.supportsManualSensor) {
+            val future = control.clearCaptureRequestOptions()
+            future.addListener({
+                try { future.get() } catch (e: Exception) {
+                    if (!isSuperseded(e)) onFailure("Could not return to automatic mode.")
+                }
+            }, mainExecutor)
+            return
         }
+
+        val options = CaptureRequestOptions.Builder()
+            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+            .setCaptureRequestOption(
+                CaptureRequest.SENSOR_SENSITIVITY, settings.iso.coerceIn(caps.minIso, caps.maxIso))
+            .setCaptureRequestOption(
+                CaptureRequest.SENSOR_EXPOSURE_TIME,
+                settings.exposureTimeNanos.coerceIn(caps.minExposureNanos, caps.maxExposureNanos))
+        if (caps.minFocusDistance > 0f) {
+            // Autofocus is switched off only when the device exposes a usable manual focus range.
+            options.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+            options.setCaptureRequestOption(
+                CaptureRequest.LENS_FOCUS_DISTANCE, settings.focusDistance.coerceIn(0f, caps.minFocusDistance))
+        }
+        val future = control.setCaptureRequestOptions(options.build())
+        future.addListener({
+            try { future.get() } catch (e: Exception) {
+                if (!isSuperseded(e)) onFailure("This camera rejected the manual settings.")
+            }
+        }, mainExecutor)
     }
 
     fun unbind() {

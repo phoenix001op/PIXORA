@@ -58,6 +58,16 @@ Each entry: what changed, how it was verified, what is still unverified. CI = Gi
 - Advanced panel gained a "Composition aids" section with Grid and Level switches (in-memory only; persistence is Stage 9).
 - **Not verified on device.**
 
+### Step J — Pro-camera UI redesign (owner reference screenshot) — CI green, not device tested
+- Owner asked for the UI to look like a pro-camera reference (layout only; all visuals/assets original). Palette is now warm near-black with amber accent (`ui/theme/Color.kt`, `res/values/colors.xml`).
+- New files: `data/camera/DialScale.kt` (+ `DialScaleTest`, 13 tests), `ui/camera/PhotoThumbnail.kt`, `ui/camera/CameraControls.kt` (RatioChip, TopIconButton, ShutterButton, ThumbnailButton, AssistButton, ZoomPills), `ui/camera/ExposureDial.kt` (AUTO | EV | SHUTTER | ISO | FOCUS chips + draggable ruler).
+- `CameraScreen.kt` rewritten: top bar = ratio chip ("3:4 JPEG"), flash, switch lens, "···" menu (Guides and assist, Edit, Gallery, Settings); preview; dial; hint line; zoom pills; bottom row thumbnail | shutter | sparkle (composition assist toggle: faces + objects + hints together). Old Advanced panel removed; Grid/Level/Faces/Objects/Hints now live in "Guides and assist". All capture/bind/manual/detection/focus-follow logic is unchanged.
+- `FramedRoot.kt`: bottom tab bar hidden while the live camera is showing (shown again if camera permission is missing); camera gets `onNavigate`.
+- Behaviour: AUTO/EV keep automatic exposure; SHUTTER/ISO/FOCUS switch manual mode on (seeded from auto values); tapping a dimmed chip explains why the camera does not support it. Zoom pills only show stops inside the camera's real zoom range.
+- Honest limits: no RAW / 48 MP (the reference app's "RAW" badge is replaced by "JPEG" since only JPEG is saved); thumbnail shows only photos taken this session (otherwise opens Gallery); pre-Android-10 thumbnails ignore EXIF rotation.
+- **Device test:** dial chips gate by camera support; dragging ISO/SHUTTER/FOCUS/EV rulers changes the real preview and EXIF; zoom pills; thumbnail opens last photo; sparkle toggles detection; "···" menu navigation; tab bar hidden on live camera.
+- Owner independently fixed level calibration (commits 3219053, 042c7ce); not modified by me.
+
 ### Step D — Manual mode started far too dark (user screenshot)
 - **Finding:** a user screenshot after Step C showed no error: the camera was running and the scene was faintly visible, but extremely dark right after enabling Manual. Cause: manual mode seeded fixed values (ISO 100, 10 ms) which are far too dark indoors, so it looked like a black screen. (The earlier black screen *with an error* was the old rebind design; see Step C.)
 - **Fix:** `CameraController` now records the automatic ISO / exposure time / focus distance from live capture results (`Camera2Interop.Extender` session capture callback on `Preview`) and `autoSnapshot()` exposes them. Enabling Manual seeds the sliders from that snapshot (fallback ISO 400, 1/30 s), so the picture keeps the same brightness when you switch to Manual. Sliders then adjust from there.

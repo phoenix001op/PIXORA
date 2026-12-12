@@ -10,7 +10,7 @@ Read [NOTES.md](NOTES.md) first. It is the current source of truth: status, deve
 
 ## Next development task
 
-Get the owner's Stage 4 device results (script in NOTES.md), fix failures, tick the checklist. Then Stage 5 (film presets and image processing), which has no spec in NOTES.md yet: write one and agree it with the owner first, like Stage 4.
+Step J (pro-camera UI redesign, see NOTES.md) is CI green but not device tested. Get the owner's Stage 4 device results (script in NOTES.md), fix failures, tick the checklist. Then Stage 5 (film presets and image processing), which has no spec in NOTES.md yet: write one and agree it with the owner first, like Stage 4.
 
 ## Project conventions
 

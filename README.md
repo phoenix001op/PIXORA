@@ -2,7 +2,7 @@
 
 A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
 
-**Status: Stages 1, 2 and 3 complete; Stage 4 implemented, waiting for device testing.** Stages 2 and 3 (CameraX preview and capture; aspect ratios, flash, pinch zoom, tap-to-focus, exposure and capability-gated manual controls) were reported working on a physical phone by the owner on 2026-12-10. Stage 4 (rule-of-thirds grid, level, on-device face and object detection, tap-to-track with focus following, composition hints) builds and its logic is unit-tested in CI, but it has not been run on a phone yet, so it is not marked complete. See [NOTES.md](NOTES.md) for the development log, the Stage 4 device test script and next steps.
+**Status: Stages 1, 2 and 3 complete; Stage 4 implemented, waiting for device testing.** Stages 2 and 3 (CameraX preview and capture; aspect ratios, flash, pinch zoom, tap-to-focus, exposure and capability-gated manual controls) were reported working on a physical phone by the owner on 2026-12-10. Stage 4 (rule-of-thirds grid, level, on-device face and object detection, tap-to-track with focus following, composition hints) builds and its logic is unit-tested in CI, but it has not been run on a phone yet, so it is not marked complete. The camera screen was redesigned to a pro-camera layout (exposure dial, zoom pills, assist button); also CI-verified, not yet device tested. See [NOTES.md](NOTES.md) for the development log, the Stage 4 device test script and next steps.
 
 ## Requirements
 

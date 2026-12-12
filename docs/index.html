@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b10">
+<meta name="description" content="PIXORA — an Android photography camera with pro controls and on-device composition tools.">
+<title>PIXORA — Capture with intention</title>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#121722;--muted:#9aa5b5;--line:#242d3b;--accent:#b7f36b;--white:#f5f7fb}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#26351d 0,transparent 34%),var(--bg);color:var(--white);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(1080px,calc(100% - 40px));margin:auto}
+nav{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}
+.brand{display:flex;gap:12px;align-items:center;font-weight:800;letter-spacing:.14em}.logo{width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#d5ff91,#74b33d);display:grid;place-items:center;color:#10160b;font-weight:900;font-size:20px}
+nav .links{display:flex;gap:25px;color:var(--muted);font-size:14px}.hero{padding:92px 0 76px;display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:clamp(48px,7vw,78px);line-height:.99;letter-spacing:-.065em;margin:20px 0}h1 span{color:var(--accent)}
+.lead{color:#b5bfcd;font-size:18px;max-width:540px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:30px 0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:14px 21px;border-radius:12px;font-weight:800;font-size:14px;transition:.2s}.primary{background:var(--accent);color:#10160b}.primary:hover{transform:translateY(-2px);filter:brightness(1.05)}.secondary{border:1px solid #ffffff25;background:#ffffff08}
+.small{font-size:12px;color:var(--muted)}
+.device{max-width:370px;margin:auto;border:1px solid #687180;border-radius:34px;padding:12px;background:#171d27;box-shadow:0 35px 90px #0009;transform:rotate(2deg)}
+.screen{height:510px;border-radius:25px;overflow:hidden;position:relative;background:linear-gradient(155deg,#5c725b,#b7a17b 45%,#263d32 46%,#101d20)}
+.scene{position:absolute;inset:0;background:linear-gradient(180deg,#a6c2b0 0%,#d1c2a2 42%,#40564b 43%,#182a28 100%)}
+.sun{position:absolute;top:14%;right:16%;width:48px;height:48px;border-radius:50%;background:#f2e6bd;box-shadow:0 0 55px #fff7}
+.hill{position:absolute;bottom:26%;left:-12%;width:125%;height:45%;background:#526b50;border-radius:50% 50% 0 0;transform:rotate(-8deg)}
+.hill.two{bottom:18%;left:25%;background:#293f35;transform:rotate(10deg)}
+.gridline{position:absolute;inset:0;background:linear-gradient(90deg,transparent 33%,#fff7 33.2%,transparent 33.5%,transparent 66%,#fff7 66.2%,transparent 66.5%),linear-gradient(0deg,transparent 33%,#fff7 33.2%,transparent 33.5%,transparent 66%,#fff7 66.2%,transparent 66.5%)}
+.camtop{position:absolute;top:18px;left:18px;right:18px;display:flex;justify-content:space-between;color:white;font-size:12px;font-weight:700}
+.camfoot{position:absolute;bottom:0;left:0;right:0;padding:22px 18px 25px;background:linear-gradient(transparent,#080d0eea);color:white}
+.dial{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e6e8e5}.shutter{width:62px;height:62px;border:4px solid white;border-radius:50%;margin:18px auto 0;box-shadow:inset 0 0 0 3px #ffffff70}
+.section{padding:65px 0;border-top:1px solid #ffffff12}.section h2{font-size:34px;letter-spacing:-.04em;margin:8px 0 12px}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}.feature{background:linear-gradient(145deg,#151c28,#10151e);border:1px solid var(--line);padding:22px;border-radius:18px}.ico{font-size:22px}.feature h3{margin:12px 0 5px;font-size:17px}.feature p{margin:0;color:var(--muted);font-size:14px}
+.about{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}.specs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.spec{padding:17px;border:1px solid var(--line);border-radius:14px;background:#ffffff06}.spec b{display:block;font-size:19px}.spec span{color:var(--muted);font-size:12px}
+.download{padding:35px;border:1px solid #49612f;background:linear-gradient(120deg,#1b2917,#111a15);border-radius:22px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+footer{padding:30px 0;color:var(--muted);font-size:13px;border-top:1px solid #ffffff12;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+@media(max-width:760px){nav .links{gap:12px;font-size:12px}.hero{grid-template-columns:1fr;padding:62px 0;gap:40px}.device{max-width:310px}.screen{height:430px}.grid{grid-template-columns:1fr}.about{grid-template-columns:1fr}.download{align-items:flex-start;flex-direction:column}h1{font-size:56px}}
+</style>
+</head>
+<body>
+<header class="wrap"><nav><a class="brand" href="#"><span class="logo">P</span> PIXORA</a><div class="links"><a href="#features">Features</a><a href="#about">About</a><a href="#download">Download</a></div></nav></header>
+<main>
+<section class="wrap hero">
+<div><div class="eyebrow">Android camera • Built for creators</div><h1>See it.<br><span>Frame it.</span><br>PIXORA.</h1><p class="lead">A focused photography camera experience with manual controls, live composition tools and on-device subject detection.</p><div class="actions"><a class="btn primary" href="https://github.com/phoenix001op/PIXORA/releases/download/latest/PIXORA.apk">↓ Download for Android</a><a class="btn secondary" href="https://github.com/phoenix001op/PIXORA">View source on GitHub ↗</a></div><p class="small">Android 8.0+ · Latest build from the main GitHub branch</p></div>
+<div class="device" aria-label="Illustrative camera interface preview"><div class="screen"><div class="scene"><div class="sun"></div><div class="hill"></div><div class="hill two"></div><div class="gridline"></div></div><div class="camtop"><span>PIXORA</span><span>◉　HDR</span></div><div class="camfoot"><div class="dial"><span>0.5×</span><b>1×</b><span>2×</span><span>EV 　0.0</span></div><div class="shutter"></div><div class="dial"><span>PHOTO</span><span>VIDEO</span><span>PORTRAIT</span></div></div></div></div>
+</section>
+<section class="section" id="features"><div class="wrap"><div class="eyebrow">Made for the moment</div><h2>Camera tools that stay out of your way.</h2><p class="muted">A native Android app built with Kotlin, Jetpack Compose and CameraX.</p><div class="grid">
+<article class="feature"><div class="ico">⌗</div><h3>Composition guides</h3><p>Rule-of-thirds grid and level assistance to help line up your frame.</p></article>
+<article class="feature"><div class="ico">◉</div><h3>Camera controls</h3><p>Live preview, photo capture, aspect ratios, flash, pinch zoom, tap-to-focus and exposure controls.</p></article>
+<article class="feature"><div class="ico">✦</div><h3>On-device AI</h3><p>Face and object detection, subject tracking and composition hints processed on your phone.</p></article>
+</div></div></section>
+<section class="section" id="about"><div class="wrap about"><div><div class="eyebrow">About PIXORA</div><h2>Your camera, with room to grow.</h2><p class="muted">PIXORA is an evolving Android photography project. Camera preview and capture plus core camera controls have been device-tested. Stage 4 AI composition tools are implemented and CI-tested; physical-device validation is still pending. More editing and gallery features are planned.</p><p class="muted">Privacy-first by design: camera analysis and bundled ML Kit detection run on-device. Analysis frames are not uploaded.</p><p><b>Creator</b><br>Lavish Chauhan</p></div><div class="specs"><div class="spec"><b>Android 8+</b><span>Minimum version</span></div><div class="spec"><b>Kotlin</b><span>Native Android</span></div><div class="spec"><b>CameraX</b><span>Camera engine</span></div><div class="spec"><b>On-device</b><span>AI processing</span></div></div></div></section>
+<section class="section" id="download"><div class="wrap"><div class="download"><div><div class="eyebrow">Get the latest build</div><h2 style="margin:5px 0">Take PIXORA with you.</h2><p class="muted" style="margin:0">The download is refreshed automatically when a new build succeeds on GitHub.</p></div><a class="btn primary" href="https://github.com/phoenix001op/PIXORA/releases/download/latest/PIXORA.apk">Download APK ↓</a></div><p class="small">If Android blocks installation, allow your browser to install apps from this source. Only install APKs you trust.</p></div></section>
+</main>
+<footer class="wrap"><span>© <span id="year"></span> PIXORA · Created by Lavish Chauhan</span><a href="https://github.com/phoenix001op/PIXORA">GitHub repository ↗</a></footer>
+<script>document.getElementById('year').textContent=new Date().getFullYear()</script>
+</body></html>

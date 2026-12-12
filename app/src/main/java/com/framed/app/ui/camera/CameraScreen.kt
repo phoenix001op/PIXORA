@@ -1,8 +1,11 @@
 package com.framed.app.ui.camera
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -20,9 +23,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -33,18 +38,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.FlashAuto
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,13 +61,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,28 +81,45 @@ import com.framed.app.data.camera.CameraAspect
 import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
 import com.framed.app.data.camera.ManualCameraSettings
-import com.framed.app.data.camera.formatShutterNanos
+import com.framed.app.data.camera.ZoomStops
+import com.framed.app.navigation.Destination
 import com.framed.app.ui.components.PermissionGate
-import kotlin.math.exp
-import kotlin.math.ln
+import com.framed.app.ui.theme.FramedAmber
+import com.framed.app.ui.theme.FramedBlack
+import com.framed.app.ui.theme.FramedGrey
+import com.framed.app.ui.theme.FramedSurface
+import com.framed.app.ui.theme.FramedWhite
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
-private val Amber = Color(0xFFFFD180)
 private val Good = Color(0xFF9FE3B0)
 private val Bad = Color(0xFFFFB4AB)
 
+/**
+ * Camera entry point.
+ *
+ * @param onNavigate opens another top-level section (used by the "···" menu and the gallery button)
+ * @param onLiveChanged tells the app shell whether the live viewfinder is showing, so it can hide its tab bar
+ */
 @Composable
-fun CameraScreen() {
+fun CameraScreen(
+    onNavigate: (Destination) -> Unit = {},
+    onLiveChanged: (Boolean) -> Unit = {},
+) {
     PermissionGate(
         permission = Manifest.permission.CAMERA,
         title = stringResource(R.string.permission_camera_title),
         rationale = stringResource(R.string.permission_camera_rationale),
-    ) { LiveCameraScreen() }
+    ) { LiveCameraScreen(onNavigate, onLiveChanged) }
 }
 
 @Composable
-private fun LiveCameraScreen() {
+private fun LiveCameraScreen(
+    onNavigate: (Destination) -> Unit,
+    onLiveChanged: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val controller = remember(context) { CameraController(context) }
@@ -120,15 +143,19 @@ private fun LiveCameraScreen() {
     var flashMode by remember { mutableStateOf(ImageCapture.FLASH_MODE_OFF) }
     var zoom by remember { mutableStateOf(1f) }
     var exposure by remember { mutableStateOf(0f) }
-    var advancedOpen by remember { mutableStateOf(false) }
+    var guidesOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var gridOn by remember { mutableStateOf(false) }
     var levelOn by remember { mutableStateOf(false) }
     var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
+    var dial by remember { mutableStateOf(DialParam.AUTO) }
     var focusMessage by remember { mutableStateOf<String?>(null) }
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
     var focusOk by remember { mutableStateOf<Boolean?>(null) } // null while focusing
     var hasBack by remember { mutableStateOf(true) }
     var hasFront by remember { mutableStateOf(true) }
+    var lastPhoto by remember { mutableStateOf<Uri?>(null) }
+    var thumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
 
     // Stage 4 detection. Detection results live in the hub, so a new frame redraws only the overlay.
     var facesOn by remember { mutableStateOf(false) }
@@ -149,8 +176,9 @@ private fun LiveCameraScreen() {
         statusMessage = null
         controller.takePhoto(
             verifyManual = manualSettings.enabled,
-            onSaved = { _, verification ->
+            onSaved = { uri, verification ->
                 isCapturing = false
+                lastPhoto = uri
                 val saved = context.getString(R.string.camera_photo_saved)
                 statusMessage = if (verification != null) "$saved ($verification)" else saved
             },
@@ -161,6 +189,71 @@ private fun LiveCameraScreen() {
         )
     }
 
+    /** Switches manual exposure on (seeded from what automatic mode was using) or back to automatic. */
+    fun setManualEnabled(enabled: Boolean) {
+        val caps = capabilities ?: return
+        if (enabled) {
+            flashMode = ImageCapture.FLASH_MODE_OFF
+            controller.setFlashMode(ImageCapture.FLASH_MODE_OFF)
+            // Start from what automatic mode was using so the picture does not suddenly go dark.
+            val auto = controller.autoSnapshot()
+            manualSettings = manualSettings.copy(
+                enabled = true,
+                iso = (auto?.iso ?: 400).coerceIn(caps.minIso, caps.maxIso),
+                exposureTimeNanos = (auto?.exposureNanos ?: 33_333_333L)
+                    .coerceIn(caps.minExposureNanos, caps.maxExposureNanos),
+                focusDistance = (auto?.focusDiopters ?: 0f).coerceIn(0f, caps.minFocusDistance),
+            )
+        } else {
+            manualSettings = manualSettings.copy(enabled = false)
+            statusMessage = "Automatic exposure and focus restored."
+        }
+    }
+
+    fun selectDial(param: DialParam) {
+        dial = param
+        if (param.manual && !manualSettings.enabled) setManualEnabled(true)
+        else if (!param.manual && manualSettings.enabled) setManualEnabled(false)
+    }
+
+    fun toggleAssist() {
+        if (capabilities?.supportsAnalysis != true) {
+            statusMessage = "This camera cannot run detection while taking photos."
+            return
+        }
+        val next = !(facesOn || objectsOn)
+        facesOn = next
+        objectsOn = next
+        hintsOn = next
+    }
+
+    fun openLastPhoto() {
+        val uri = lastPhoto
+        if (uri == null) {
+            onNavigate(Destination.Gallery)
+            return
+        }
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "image/jpeg")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+        } catch (e: ActivityNotFoundException) {
+            statusMessage = "No app on this phone can open photos."
+        }
+    }
+
+    // Tell the app shell the live viewfinder is showing (it hides its tab bar) and when it goes away.
+    DisposableEffect(Unit) {
+        onLiveChanged(true)
+        onDispose { onLiveChanged(false) }
+    }
+
+    LaunchedEffect(lastPhoto) {
+        val uri = lastPhoto
+        thumbnail = if (uri == null) null else withContext(Dispatchers.IO) { PhotoThumbnail.load(context, uri) }
+    }
     LaunchedEffect(focusMessage) {
         if (focusMessage != null) {
             delay(1_300)
@@ -215,6 +308,7 @@ private fun LiveCameraScreen() {
 
                 if (!caps.supportsManualSensor && manualSettings.enabled) {
                     manualSettings = ManualCameraSettings()
+                    dial = DialParam.AUTO
                     statusMessage = "Manual sensor controls are not supported by this camera."
                 }
             },
@@ -294,58 +388,88 @@ private fun LiveCameraScreen() {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        // Compact top bar: ratio, flash, switch camera, then Advanced settings on the far right.
+    // A manual parameter cannot stay selected once manual mode is off (for example after switching camera).
+    val shownDial = if (dial.manual && !manualSettings.enabled) DialParam.AUTO else dial
+    val assistOn = facesOn || objectsOn
+
+    Column(Modifier.fillMaxSize().background(FramedBlack)) {
+        // Top bar: ratio chip on the left; flash, switch camera and the menu on the right.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("PIXORA", color = Color.White, style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold)
+            RatioChip(
+                ratio = aspect.label,
+                format = "JPEG",
+                enabled = !isCapturing,
+                onClick = { aspect = ratios[(ratios.indexOf(aspect) + 1) % ratios.size] },
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { aspect = ratios[(ratios.indexOf(aspect) + 1) % ratios.size] },
-                    enabled = !isCapturing,
-                ) { Text(aspect.label, color = Amber) }
-
                 if (capabilities?.hasFlash == true && !manualSettings.enabled) {
-                    TextButton(onClick = {
-                        flashMode = when (flashMode) {
-                            ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO
-                            ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON
-                            else -> ImageCapture.FLASH_MODE_OFF
-                        }
-                        controller.setFlashMode(flashMode)
-                    }) {
-                        Text(when (flashMode) {
-                            ImageCapture.FLASH_MODE_AUTO -> "Flash Auto"
-                            ImageCapture.FLASH_MODE_ON -> "Flash On"
-                            else -> "Flash Off"
-                        }, color = Color.White)
-                    }
+                    TopIconButton(
+                        icon = when (flashMode) {
+                            ImageCapture.FLASH_MODE_AUTO -> Icons.Filled.FlashAuto
+                            ImageCapture.FLASH_MODE_ON -> Icons.Filled.FlashOn
+                            else -> Icons.Filled.FlashOff
+                        },
+                        description = when (flashMode) {
+                            ImageCapture.FLASH_MODE_AUTO -> "Flash auto"
+                            ImageCapture.FLASH_MODE_ON -> "Flash on"
+                            else -> "Flash off"
+                        },
+                        tint = if (flashMode == ImageCapture.FLASH_MODE_OFF) FramedWhite else FramedAmber,
+                        onClick = {
+                            flashMode = when (flashMode) {
+                                ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO
+                                ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON
+                                else -> ImageCapture.FLASH_MODE_OFF
+                            }
+                            controller.setFlashMode(flashMode)
+                        },
+                    )
                 }
-
                 if (hasBack && hasFront) {
-                    IconButton(
+                    TopIconButton(
+                        icon = Icons.Filled.Cameraswitch,
+                        description = stringResource(R.string.camera_switch_lens),
+                        enabled = !isCapturing,
                         onClick = {
                             lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
                                 CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                             flashMode = ImageCapture.FLASH_MODE_OFF
                             manualSettings = ManualCameraSettings()
+                            dial = DialParam.AUTO
                             zoom = 1f
                             exposure = 0f
                         },
-                        enabled = !isCapturing,
-                    ) {
-                        Icon(Icons.Filled.Cameraswitch, contentDescription = stringResource(R.string.camera_switch_lens),
-                            tint = Color.White)
-                    }
+                    )
                 }
-
-                IconButton(onClick = { advancedOpen = !advancedOpen }) {
-                    Icon(Icons.Filled.Tune, contentDescription = "Advanced settings",
-                        tint = if (advancedOpen) Amber else Color.White)
+                Box {
+                    TopIconButton(
+                        icon = Icons.Filled.MoreHoriz,
+                        description = "More options",
+                        tint = if (guidesOpen) FramedAmber else FramedWhite,
+                        onClick = { menuOpen = true },
+                    )
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Guides and assist") },
+                            onClick = { menuOpen = false; guidesOpen = !guidesOpen },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            onClick = { menuOpen = false; onNavigate(Destination.Edit) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Gallery") },
+                            onClick = { menuOpen = false; onNavigate(Destination.Gallery) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            onClick = { menuOpen = false; onNavigate(Destination.Settings) },
+                        )
+                    }
                 }
             }
         }
@@ -355,8 +479,8 @@ private fun LiveCameraScreen() {
             Box(
                 modifier = Modifier
                     .aspectRatio(aspect.widthOverHeight(portrait))
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF151515)),
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(FramedSurface),
                 contentAlignment = Alignment.Center,
             ) {
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
@@ -366,7 +490,7 @@ private fun LiveCameraScreen() {
                 if (levelOn) LevelIndicator(Modifier.fillMaxSize())
                 if (facesOn || objectsOn) DetectionOverlay(detection, Modifier.fillMaxSize())
 
-                // Transparent gesture layer: pinch to zoom, tap to focus.
+                // Transparent gesture layer: pinch to zoom, tap to focus (or to track a detected subject).
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -405,7 +529,7 @@ private fun LiveCameraScreen() {
                                     focusMessage = if (trackingStarted) {
                                         "Tracking subject. Manual focus is on, so focus will not follow it."
                                     } else {
-                                        "Manual focus is on. Switch manual mode off to tap-focus."
+                                        "Manual focus is on. Choose AUTO to tap-focus."
                                     }
                                 } else {
                                     focusPoint = point
@@ -436,24 +560,24 @@ private fun LiveCameraScreen() {
                 }
 
                 if (!cameraReady && cameraError == null) {
-                    Surface(color = Color(0xCC202020), shape = RoundedCornerShape(16.dp)) {
+                    Surface(color = Color(0xCC1C1A17), shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                            Text("Starting camera…", color = Color.White)
+                            CircularProgressIndicator(Modifier.size(20.dp), color = FramedWhite, strokeWidth = 2.dp)
+                            Text(stringResource(R.string.camera_starting), color = FramedWhite)
                         }
                     }
                 }
                 cameraError?.let {
-                    Surface(Modifier.padding(20.dp), color = Color(0xE6202020), shape = RoundedCornerShape(16.dp)) {
-                        Text(it, Modifier.padding(20.dp), color = Color.White)
+                    Surface(Modifier.padding(20.dp), color = Color(0xE61C1A17), shape = RoundedCornerShape(16.dp)) {
+                        Text(it, Modifier.padding(20.dp), color = FramedWhite)
                     }
                 }
                 focusPoint?.let { p ->
                     val ringColor = when (focusOk) {
                         true -> Good
                         false -> Bad
-                        null -> Amber
+                        null -> FramedAmber
                     }
                     Box(
                         Modifier
@@ -462,59 +586,19 @@ private fun LiveCameraScreen() {
                             .border(2.dp, ringColor, CircleShape),
                     )
                 }
-
-                val zoomCaps = capabilities
-                if (cameraReady && zoomCaps != null && zoom > zoomCaps.minZoom + 0.05f) {
-                    Surface(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                        color = Color(0x99000000), shape = RoundedCornerShape(50),
-                    ) {
-                        Text("${"%.1f".format(zoom)}×", Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            color = Color.White, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
             }
 
             // Short-lived messages float over the top of the preview so the layout never jumps.
             Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                focusMessage?.let { Toast(it, Color.White) }
+                focusMessage?.let { Toast(it, FramedWhite) }
                 statusMessage?.let {
                     Toast(it, if (it.startsWith(context.getString(R.string.camera_photo_saved))) Good else Bad)
                 }
             }
 
-            val panelCaps = capabilities
-            if (advancedOpen && cameraReady && panelCaps != null) {
-                AdvancedPanel(
-                    caps = panelCaps,
-                    zoom = zoom,
-                    onZoom = { zoom = it; controller.setZoom(it) { message -> statusMessage = message } },
-                    exposure = exposure,
-                    onExposure = {
-                        exposure = it
-                        controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
-                    },
-                    manual = manualSettings,
-                    onManual = { manualSettings = it },
-                    onManualToggle = { enabled ->
-                        if (enabled) {
-                            flashMode = ImageCapture.FLASH_MODE_OFF
-                            controller.setFlashMode(ImageCapture.FLASH_MODE_OFF)
-                            // Start from what automatic mode was using so the picture does not suddenly go dark.
-                            val auto = controller.autoSnapshot()
-                            manualSettings = manualSettings.copy(
-                                enabled = true,
-                                iso = (auto?.iso ?: 400).coerceIn(panelCaps.minIso, panelCaps.maxIso),
-                                exposureTimeNanos = (auto?.exposureNanos ?: 33_333_333L)
-                                    .coerceIn(panelCaps.minExposureNanos, panelCaps.maxExposureNanos),
-                                focusDistance = (auto?.focusDiopters ?: 0f).coerceIn(0f, panelCaps.minFocusDistance),
-                            )
-                        } else {
-                            manualSettings = manualSettings.copy(enabled = false)
-                            statusMessage = "Automatic exposure and focus restored."
-                        }
-                    },
+            if (guidesOpen && cameraReady) {
+                GuidesPanel(
                     gridOn = gridOn,
                     onGrid = { gridOn = it },
                     levelOn = levelOn,
@@ -531,45 +615,98 @@ private fun LiveCameraScreen() {
             }
         }
 
-        // Bottom: just the shutter, like a normal camera app.
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center) {
-            FilledIconButton(
+        // Controls under the viewfinder: exposure dial, hint line, zoom buttons, then gallery / shutter / assist.
+        val caps = capabilities
+        if (caps != null && cameraReady) {
+            ExposureDial(
+                caps = caps,
+                manual = manualSettings,
+                exposure = exposure,
+                selected = shownDial,
+                onSelect = ::selectDial,
+                onUnavailable = { statusMessage = it },
+                onExposure = {
+                    exposure = it
+                    controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
+                },
+                onManual = { manualSettings = it },
+            )
+        } else {
+            Spacer(Modifier.height(ExposureDialHeight))
+        }
+
+        Text(
+            text = when {
+                !cameraReady -> " "
+                !analysisSupported -> "Pinch to zoom · tap to focus"
+                assistOn -> "Composition assist on · tap an outlined subject to track it"
+                else -> "Tap the sparkle button for composition assist"
+            },
+            color = FramedGrey,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        Box(Modifier.fillMaxWidth().heightIn(min = 38.dp), contentAlignment = Alignment.Center) {
+            val stops = caps?.let { ZoomStops.build(it.minZoom, it.maxZoom, zoom) }.orEmpty()
+            if (cameraReady && stops.isNotEmpty()) {
+                ZoomPills(
+                    stops = stops,
+                    onSelect = { ratio ->
+                        zoom = ratio
+                        controller.setZoom(ratio) { message -> statusMessage = message }
+                    },
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ThumbnailButton(
+                thumbnail = thumbnail,
+                description = if (lastPhoto != null) "Open last photo" else "Open gallery",
+                onClick = ::openLastPhoto,
+            )
+            ShutterButton(
+                enabled = cameraReady,
+                busy = isCapturing,
+                description = stringResource(R.string.camera_capture),
                 onClick = {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                         ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
                     ) storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     else capturePhoto()
                 },
-                enabled = cameraReady && !isCapturing,
-                modifier = Modifier.size(72.dp), shape = CircleShape,
-            ) {
-                if (isCapturing) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-                else Icon(Icons.Filled.PhotoCamera, contentDescription = stringResource(R.string.camera_capture),
-                    modifier = Modifier.size(32.dp))
-            }
+            )
+            AssistButton(
+                active = assistOn,
+                supported = analysisSupported,
+                description = if (assistOn) "Turn composition assist off" else "Turn composition assist on",
+                onClick = ::toggleAssist,
+            )
         }
     }
 }
 
 @Composable
 private fun Toast(text: String, color: Color) {
-    Surface(Modifier.padding(bottom = 4.dp), color = Color(0xCC202020), shape = RoundedCornerShape(8.dp)) {
+    Surface(Modifier.padding(bottom = 4.dp), color = Color(0xCC1C1A17), shape = RoundedCornerShape(8.dp)) {
         Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = color,
             style = MaterialTheme.typography.bodySmall)
     }
 }
 
-/** Zoom, exposure compensation and capability-gated manual controls. Opened from the top-bar Tune button. */
+/**
+ * Composition guides and on-device detection switches, opened from the "···" menu. Zoom, exposure and manual
+ * controls live on the viewfinder itself (zoom buttons and the exposure dial).
+ */
 @Composable
-private fun AdvancedPanel(
-    caps: CameraCapabilities,
-    zoom: Float,
-    onZoom: (Float) -> Unit,
-    exposure: Float,
-    onExposure: (Float) -> Unit,
-    manual: ManualCameraSettings,
-    onManual: (ManualCameraSettings) -> Unit,
-    onManualToggle: (Boolean) -> Unit,
+private fun GuidesPanel(
     gridOn: Boolean,
     onGrid: (Boolean) -> Unit,
     levelOn: Boolean,
@@ -583,111 +720,37 @@ private fun AdvancedPanel(
     analysisSupported: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier.fillMaxWidth(), color = Color(0xEB121212), shape = RoundedCornerShape(16.dp)) {
+    Surface(modifier.fillMaxWidth(), color = Color(0xF01C1A17), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(14.dp)) {
-            if (caps.maxZoom > caps.minZoom) {
-                Text("Zoom  ${"%.1f".format(zoom)}×  (or pinch the preview)", color = Color.White,
-                    style = MaterialTheme.typography.labelMedium)
-                Slider(value = zoom.coerceIn(caps.minZoom, caps.maxZoom), onValueChange = onZoom,
-                    valueRange = caps.minZoom..caps.maxZoom)
-            }
-            if (!manual.enabled && caps.exposureMin < caps.exposureMax) {
-                Text("Exposure  ${"%.2f".format(exposure.roundToInt() * caps.exposureStep)} EV", color = Color.White,
-                    style = MaterialTheme.typography.labelMedium)
-                Slider(
-                    value = exposure.coerceIn(caps.exposureMin.toFloat(), caps.exposureMax.toFloat()),
-                    steps = (caps.exposureMax - caps.exposureMin - 1).coerceAtLeast(0),
-                    onValueChange = onExposure,
-                    valueRange = caps.exposureMin.toFloat()..caps.exposureMax.toFloat(),
-                )
-            }
+            Text("Composition aids", color = FramedWhite, style = MaterialTheme.typography.labelMedium)
+            SwitchRow("Grid (rule of thirds)", gridOn, onGrid)
+            SwitchRow("Level", levelOn, onLevel)
 
-            Text("Composition aids", color = Color.White, style = MaterialTheme.typography.labelMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Grid (rule of thirds)", color = Color.White)
-                Switch(checked = gridOn, onCheckedChange = onGrid)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Level", color = Color.White)
-                Switch(checked = levelOn, onCheckedChange = onLevel)
-            }
-
-            Text("Detection (on this phone)", color = Color.White, style = MaterialTheme.typography.labelMedium)
+            Text("Detection (on this phone)", color = FramedWhite, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 8.dp))
             if (!analysisSupported) {
                 Text("This camera cannot run detection while taking photos, so it is unavailable here.",
-                    color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    color = FramedGrey, style = MaterialTheme.typography.bodySmall)
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Faces", color = Color.White)
-                    Switch(checked = facesOn, onCheckedChange = onFaces)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Objects", color = Color.White)
-                    Switch(checked = objectsOn, onCheckedChange = onObjects)
-                }
+                SwitchRow("Faces", facesOn, onFaces)
+                SwitchRow("Objects", objectsOn, onObjects)
                 val detecting = facesOn || objectsOn
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Composition hints", color = if (detecting) Color.White else Color.Gray)
-                    Switch(checked = hintsOn && detecting, onCheckedChange = onHints, enabled = detecting)
-                }
+                SwitchRow("Composition hints", hintsOn && detecting, onHints, enabled = detecting)
                 Text("Faces are outlined in white, objects in amber. Tap one to track it: the box follows it and " +
                     "focus is re-aimed at it. Hints are worked out from where the detected subject sits in the " +
                     "frame, so they need Faces or Objects on. The object model is coarse: it outlines prominent " +
                     "objects but does not name them, and it misses many. Nothing leaves your phone.",
-                    color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-            }
-
-            if (!caps.supportsManualSensor) {
-                Text("Manual ISO / shutter / focus are not supported by this camera. Automatic mode stays active.",
-                    color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (manual.enabled) "Manual mode" else "Manual mode (off, automatic)", color = Color.White)
-                    Switch(checked = manual.enabled, onCheckedChange = onManualToggle)
-                }
-                if (manual.enabled) {
-                    if (caps.maxIso > caps.minIso) {
-                        Text("ISO  ${manual.iso}", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                        Slider(
-                            value = manual.iso.toFloat().coerceIn(caps.minIso.toFloat(), caps.maxIso.toFloat()),
-                            onValueChange = { onManual(manual.copy(iso = it.roundToInt())) },
-                            valueRange = caps.minIso.toFloat()..caps.maxIso.toFloat(),
-                        )
-                    }
-                    if (caps.maxExposureNanos > caps.minExposureNanos) {
-                        Text("Shutter  ${formatShutterNanos(manual.exposureTimeNanos)}", color = Color.White,
-                            style = MaterialTheme.typography.labelMedium)
-                        // Logarithmic: shutter speeds span several orders of magnitude.
-                        val lo = ln(caps.minExposureNanos.toFloat().coerceAtLeast(1f))
-                        val hi = ln(caps.maxExposureNanos.toFloat())
-                        Slider(
-                            value = ln(manual.exposureTimeNanos.toFloat().coerceAtLeast(1f)).coerceIn(lo, hi),
-                            onValueChange = { onManual(manual.copy(exposureTimeNanos = exp(it).toLong())) },
-                            valueRange = lo..hi,
-                        )
-                    }
-                    if (caps.minFocusDistance > 0f) {
-                        val d = manual.focusDistance
-                        Text(
-                            "Focus  " + if (d < 0.05f) "infinity" else "${"%.2f".format(1f / d)} m",
-                            color = Color.White, style = MaterialTheme.typography.labelMedium,
-                        )
-                        Slider(
-                            value = d.coerceIn(0f, caps.minFocusDistance),
-                            onValueChange = { onManual(manual.copy(focusDistance = it)) },
-                            valueRange = 0f..caps.minFocusDistance,
-                        )
-                    }
-                    Text("Changes apply live. After a photo, the saved file's real ISO and shutter are shown to confirm.",
-                        color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                }
+                    color = FramedGrey, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = if (enabled) FramedWhite else FramedGrey)
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }

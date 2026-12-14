@@ -55,7 +55,9 @@ object CompositionAdvisor {
         val cutTop = box.top <= EDGE
         val cutBottom = box.bottom >= 1f - EDGE && !isFace // a face near the bottom is a normal portrait
 
-        if (cutLeft && cutRight) return hint(HintKind.TOO_CLOSE, "Try a wider composition.")
+        // Filling the frame from top to bottom cannot be fixed by tilting.
+        val fillsHeight = cutTop && box.bottom >= 1f - EDGE
+        if ((cutLeft && cutRight) || fillsHeight) return hint(HintKind.TOO_CLOSE, "Try a wider composition.")
         if (cutLeft) return hint(HintKind.CUT_OFF_LEFT, "Subject is cut off on the left. Move slightly to the left.")
         if (cutRight) return hint(HintKind.CUT_OFF_RIGHT, "Subject is cut off on the right. Move slightly to the right.")
         if (cutTop) return hint(HintKind.CUT_OFF_TOP, "Subject is cut off at the top. Tilt up slightly.")

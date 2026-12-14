@@ -64,6 +64,12 @@ class CompositionAdvisorTest {
     }
 
     @Test
+    fun subjectCutAtTopAndBottomAsksForWiderShot() {
+        assertEquals(HintKind.TOO_CLOSE, kind(obj(0.3f, -0.1f, 0.7f, 1.1f)))
+        assertEquals(HintKind.TOO_CLOSE, kind(face(0.3f, 0.0f, 0.7f, 1.0f)))
+    }
+
+    @Test
     fun largeObjectIsTooClose() {
         assertEquals(HintKind.TOO_CLOSE, kind(obj(0.05f, 0.05f, 0.95f, 0.95f)))
     }

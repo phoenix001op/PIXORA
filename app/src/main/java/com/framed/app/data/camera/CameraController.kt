@@ -400,7 +400,8 @@ class CameraController(context: Context) {
                 try {
                     onComplete(future.get().isFocusSuccessful)
                 } catch (e: Exception) {
-                    onFailure(e.cause?.localizedMessage ?: "Tap to focus is unavailable.")
+                    // A newer tap or re-aim cancels the older request; that is not a camera error.
+                    if (!isSuperseded(e)) onFailure(e.cause?.localizedMessage ?: "Tap to focus is unavailable.")
                 }
             }, mainExecutor)
         } catch (e: Exception) {

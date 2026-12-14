@@ -18,6 +18,15 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step K — Stage 4 code review fixes (no device)
+Found by reading the code against the Stage 4 checklist:
+- Focus ring was offset by half the frame (positioned from the frame centre, not its top-left).
+- Level Calibrate / Reset could not be tapped (drawn under the gesture layer).
+- Tap-to-track sent two focus requests; the cancelled one could show as a focus failure. A superseded request is now ignored, the tap itself sets the held region, and a tap elsewhere pauses following for 3 s.
+- A subject filling the frame top to bottom said "Tilt up" instead of "Try a wider composition."
+- Grid / Level / Faces / Objects / Hints switches were reset by rotating the phone; now saved across rotation.
+- **Verification:** CI (unit tests + APK). **Not verified on device.**
+
 ### Website: kitty support bubble
 - `website/index.html`: fixed bottom-right widget, shown only after scrolling 80px (animated inline-SVG kitty, message linking to the GitHub repo, round button with the owner's profile picture (`website/avatar.png`, cropped from the `My-website` repo, PIXORA logo as fallback) to show/hide). `docs/index.html` unchanged.
 - **Verification:** headless Chromium at 1366px and 390px (hidden at top, appears on scroll, button toggles the message). Not checked on a real phone or on the live deployment.
@@ -299,9 +308,9 @@ README only said "AI composition, subject detection and tracking". The owner ask
 
 ### Stage 4 device test script (owner)
 
-Install the latest debug APK from the GitHub Actions run (artifact `PIXORA-debug-APK`), open Camera, tap the Tune button (top right) to open Advanced.
+Install the latest debug APK from the GitHub Actions run (artifact `PIXORA-debug-APK`), open Camera, tap the "···" button (top right) and choose "Guides and assist" (the sparkle button next to the shutter switches Faces, Objects and Hints together).
 
-1. **Grid:** switch Grid on. Lines should split the preview into thirds. Cycle 4:3 / 16:9 / 1:1 with the ratio pill; the lines must stay at 1/3 and 2/3 of the visible frame each time.
+1. **Grid:** switch Grid on. Lines should split the preview into thirds. Cycle 4:3 / 16:9 / 1:1 with the ratio chip; the lines must stay at 1/3 and 2/3 of the visible frame each time.
 2. **Level:** switch Level on, hold the phone upright and tilt it. The line should tilt against you and turn green near level. Lay the phone flat: a message should replace the line.
 3. **Faces:** switch Faces on, point at a person (or a photo of a face). A white box should sit on the face. Check it lines up at all three ratios, then repeat with the front camera (the box must not be mirrored the wrong way: move your head left and the box should move left on screen).
 4. **Objects:** switch Objects on, point at a mug, phone or book on a plain table. An amber box should appear on prominent objects. It will miss some things; that is a model limit, not a bug. Tell me which common objects it never finds.

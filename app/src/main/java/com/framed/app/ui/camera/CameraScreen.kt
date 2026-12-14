@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,8 +146,8 @@ private fun LiveCameraScreen(
     var exposure by remember { mutableStateOf(0f) }
     var guidesOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    var gridOn by remember { mutableStateOf(false) }
-    var levelOn by remember { mutableStateOf(false) }
+    var gridOn by rememberSaveable { mutableStateOf(false) }
+    var levelOn by rememberSaveable { mutableStateOf(false) }
     var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
     var dial by remember { mutableStateOf(DialParam.AUTO) }
     var focusMessage by remember { mutableStateOf<String?>(null) }
@@ -158,10 +159,11 @@ private fun LiveCameraScreen(
     var thumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
 
     // Stage 4 detection. Detection results live in the hub, so a new frame redraws only the overlay.
-    var facesOn by remember { mutableStateOf(false) }
-    var objectsOn by remember { mutableStateOf(false) }
-    var hintsOn by remember { mutableStateOf(false) }
+    var facesOn by rememberSaveable { mutableStateOf(false) }
+    var objectsOn by rememberSaveable { mutableStateOf(false) }
+    var hintsOn by rememberSaveable { mutableStateOf(false) }
     val detection = remember { DetectionHub() }
+    val aimPolicy = remember { FocusAimPolicy() }
     val analyzer = remember {
         val main = Handler(Looper.getMainLooper())
         SubjectAnalyzer(
@@ -362,17 +364,11 @@ private fun LiveCameraScreen(
 
     // Focus follows the tracked subject: re-aimed only when it has moved noticeably (see FocusAimPolicy), held
     // until tracking ends, and skipped while manual focus owns the lens or the subject is not currently visible.
-    val aimPolicy = remember { FocusAimPolicy() }
     LaunchedEffect(detection, cameraReady) {
-        var aiming = false
         detection.state.collect { snapshot ->
             val tracked = snapshot.tracked
             if (tracked == null) {
-                aimPolicy.reset()
-                if (aiming) {
-                    controller.releaseFocusLock()
-                    aiming = false
-                }
+                if (aimPolicy.release()) controller.releaseFocusLock()
                 return@collect
             }
             val manualFocusActive = manualSettings.enabled && (capabilities?.minFocusDistance ?: 0f) > 0f
@@ -382,7 +378,6 @@ private fun LiveCameraScreen(
             val cx = tracked.box.centerX.coerceIn(0f, 1f)
             val cy = tracked.box.centerY.coerceIn(0f, 1f)
             if (w > 0 && h > 0 && aimPolicy.shouldAim(cx, cy, SystemClock.elapsedRealtime())) {
-                aiming = true
                 controller.focus(previewView, cx * w, cy * h, keepLocked = true)
             }
         }
@@ -487,7 +482,6 @@ private fun LiveCameraScreen(
 
                 // Composition aids (Stage 4). Drawn over the exact-ratio frame, so they match what is saved.
                 if (gridOn) GridOverlay(Modifier.fillMaxSize())
-                if (levelOn) LevelIndicator(Modifier.fillMaxSize())
                 if (facesOn || objectsOn) DetectionOverlay(detection, Modifier.fillMaxSize())
 
                 // Transparent gesture layer: pinch to zoom, tap to focus (or to track a detected subject).
@@ -535,6 +529,14 @@ private fun LiveCameraScreen(
                                     focusPoint = point
                                     focusOk = null
                                     focusMessage = if (trackingStarted) "Tracking subject…" else "Focusing…"
+                                    // Tapping a subject sets the held region here, so the follow loop must not
+                                    // immediately repeat it. Tapping elsewhere while tracking pauses following.
+                                    val now = SystemClock.elapsedRealtime()
+                                    if (trackingStarted) {
+                                        aimPolicy.aimedAt(point.x / size.width, point.y / size.height, now)
+                                    } else if (detection.state.value.tracked != null) {
+                                        aimPolicy.yieldToTap(now)
+                                    }
                                     controller.focus(
                                         previewView, point.x, point.y,
                                         onComplete = { focused ->
@@ -545,11 +547,15 @@ private fun LiveCameraScreen(
                                             focusOk = false
                                             focusMessage = message
                                         },
+                                        keepLocked = trackingStarted,
                                     )
                                 }
                             }
                         },
                 )
+
+                // Above the gesture layer so its Calibrate / Reset buttons receive taps; the rest passes through.
+                if (levelOn) LevelIndicator(Modifier.fillMaxSize())
 
                 if (facesOn || objectsOn) {
                     DetectionChips(
@@ -581,6 +587,7 @@ private fun LiveCameraScreen(
                     }
                     Box(
                         Modifier
+                            .align(Alignment.TopStart)
                             .offset { IntOffset(p.x.roundToInt() - 32.dp.roundToPx(), p.y.roundToInt() - 32.dp.roundToPx()) }
                             .size(64.dp)
                             .border(2.dp, ringColor, CircleShape),

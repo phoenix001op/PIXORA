@@ -19,6 +19,7 @@
     .btn{display:inline-flex;align-items:center;justify-content:center;padding:14px 21px;border-radius:12px;font-weight:850;font-size:14px;transition:.2s}.primary{background:var(--accent);color:#10160b}.primary:hover{transform:translateY(-2px);filter:brightness(1.05)}.secondary{border:1px solid #ffffff25;background:#ffffff08}
     .small{font-size:12px;color:var(--muted)}
     .device{max-width:355px;margin:auto;border:1px solid #687180;border-radius:34px;padding:11px;background:#171d27;box-shadow:0 35px 90px #0009;transform:rotate(2deg)}
+    .device.screenshot-device{padding:8px}.screenshot-device img{display:block;width:100%;height:auto;border-radius:25px}
     .screen{height:490px;border-radius:25px;overflow:hidden;position:relative;background:linear-gradient(155deg,#7d9b82,#d4c29d 44%,#354c3c 45%,#101d20)}
     .scene{position:absolute;inset:0;background:linear-gradient(180deg,#9db9aa 0%,#d0c3a4 42%,#52694f 43%,#182a28 100%)}
     .sun{position:absolute;top:14%;right:16%;width:48px;height:48px;border-radius:50%;background:#f2e6bd;box-shadow:0 0 55px #fff7}
@@ -68,10 +69,10 @@
       <p class="small">Android 8.0+ · Latest APK from the PIXORA GitHub release</p>
     </div>
     <div>
-      <div class="device" role="img" aria-label="Illustrative PIXORA camera interface concept">
-        <div class="screen"><div class="scene"><div class="sun"></div><div class="hill"></div><div class="hill two"></div><div class="gridline"></div></div><div class="camtop"><span>PIXORA</span><span>◉　HDR</span></div><div class="camfoot"><div class="dial"><span>0.5×</span><b>1×</b><span>2×</span><span>EV　0.0</span></div><div class="shutter"></div><div class="dial"><span>PHOTO</span><span>VIDEO</span><span>PORTRAIT</span></div></div></div>
+      <div class="device screenshot-device" role="img" aria-label="PIXORA Android camera app screenshot with a realistic golden-hour street photo in the preview">
+        <img src="camera-demo.jpg" alt="PIXORA camera interface showing a realistic golden-hour street scene in the camera preview">
       </div>
-      <p class="preview-note">Camera interface concept · Replace with real app screenshots when available</p>
+      <p class="preview-note">PIXORA camera interface · Preview image for demonstration</p>
     </div>
   </section>
   <section class="section" id="features"><div class="wrap"><div class="eyebrow">Made for the moment</div><h2>Camera tools for framing and exposure.</h2><p class="muted">A native Android app built with Kotlin, Jetpack Compose and CameraX.</p><div class="grid">

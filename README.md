@@ -1,8 +1,23 @@
 # PIXORA
 
-A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material 3, CameraX, ML Kit, OpenCV and Room. Original UI and branding.
+A native Android photography app. Kotlin, Jetpack Compose, Material 3, CameraX and ML Kit. Original UI and branding.
 
-**Status: Stages 1, 2 and 3 complete; Stage 4 implemented, waiting for device testing.** Stages 2 and 3 (CameraX preview and capture; aspect ratios, flash, pinch zoom, tap-to-focus, exposure and capability-gated manual controls) were reported working on a physical phone by the owner on 2026-12-10. Stage 4 (rule-of-thirds grid, level, on-device face and object detection, tap-to-track with focus following, composition hints) builds and its logic is unit-tested in CI, but it has not been run on a phone yet, so it is not marked complete. Stage 8 (gallery and export) was built next, ahead of Stages 5 to 7, and also awaits device testing. The camera screen was redesigned to a pro-camera layout (exposure dial, zoom pills, assist button); also CI-verified, not yet device tested. See [NOTES.md](NOTES.md) for the development log, the Stage 4 device test script and next steps.
+- **Download:** [latest APK](https://github.com/phoenix001op/PIXORA/releases/download/latest/PIXORA.apk) (debug build, rebuilt on every push to `main`)
+- **Website:** [pixora-app-henna.vercel.app](https://pixora-app-henna.vercel.app) (from `website/`) and [GitHub Pages](https://phoenix001op.github.io/PIXORA/) (from `docs/`)
+
+If the new APK will not install over an older one, uninstall the old app first. Your photos stay on the phone.
+
+## Status
+
+| Part | State |
+|---|---|
+| Camera preview, capture and controls (Stages 2 and 3) | Done, tested on a phone by the owner (2026-12-10) |
+| Grid, level, face and object detection, tap-to-track, composition hints (Stage 4) | Built, **not yet tested on a phone** |
+| Gallery and export (Stage 8, built ahead of 5 to 7) | Built, **not yet tested on a phone** |
+| Pro-camera screen layout | Built, **not yet tested on a phone** |
+| Edit and Settings screens | Placeholders |
+
+CI runs the unit tests and builds the APK. It cannot test camera or screen behaviour. See [NOTES.md](NOTES.md) for the development log, device test steps and next work.
 
 ## Requirements
 
@@ -16,6 +31,7 @@ A native Android photography app named PIXORA. Kotlin, Jetpack Compose, Material
 Open the project folder in Android Studio and let Gradle sync, or from a terminal with the Android SDK configured (`ANDROID_HOME` or `local.properties`):
 
 ```bash
+./gradlew testDebugUnitTest  # unit tests
 ./gradlew assembleDebug      # app/build/outputs/apk/debug
 ./gradlew assembleRelease    # unsigned unless keystore.properties exists
 ```
@@ -35,15 +51,14 @@ keyPassword=...
 
 ## Architecture
 
-MVVM + Clean Architecture, package `com.framed.app`:
+Package `com.framed.app`. Screens are Compose; camera and photo-library work sit in `data/`; logic with no Android dependency sits in `ai/` and `image/` and is unit-tested.
 
 ```
-data/        camera, database, preferences, repository      (Stages 2, 8, 9)
-domain/      model, repository, usecase                     (grows per stage)
-ui/          camera, editor, gallery, settings, components, theme
-ai/          detection, composition, tracking               (Stage 4)
-image/       filters, processing, export                    (Stages 5 to 8)
-navigation/  Destination, PixoraRoot
+data/        camera (CameraX), gallery (MediaStore)
+ai/          detection, composition, tracking
+image/       gallery logic (grouping, export sizes, zoom limits)
+ui/          camera, gallery, editor, settings, components, theme
+navigation/  Destination, FramedRoot
 ```
 
 ## Stage plan
@@ -61,10 +76,8 @@ navigation/  Destination, PixoraRoot
 | 9 | Settings and performance mode | Planned |
 | 10 | Testing, fixes, APKs | Planned |
 
-See [NOTES.md](NOTES.md) for the Stage 2, 3 and 4 implementation details, acceptance checklists, device-test requirements, and handoff instructions.
-
-Sections not yet built show a "built in Stage N" pane. These are removed as each stage lands.
-
 ## Privacy
 
-The camera, face/object detection and editing workflow is on-device: ML Kit models are bundled in the app, analysis frames are never stored or uploaded, and detection only runs while a detection switch is on. The gallery reads only PIXORA photos; photo access is optional on Android 10+. A photo leaves the app only when you share it. No analytics or tracking. Any future feature needing internet access must be documented here.
+- Face and object detection run on the phone with ML Kit models bundled in the app. PIXORA never stores or uploads camera frames, and detection only runs while a detection switch is on.
+- The gallery reads only PIXORA photos. Photo access is optional on Android 10+. A photo leaves the app only when you share it.
+- PIXORA adds no analytics or tracking of its own. **ML Kit does send diagnostic and usage data to Google** (such as device and app information, a per-installation identifier, performance figures and error codes), which is why the app has internet permission. See [Google's ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).

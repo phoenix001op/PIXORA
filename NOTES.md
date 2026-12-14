@@ -10,7 +10,7 @@ This is the project handoff for the next development session. Read it before cha
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
 - Source root: `app/src/main/java/com/framed/app/`.
-- Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Edit, Gallery, and Settings remain placeholders.
+- Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Gallery and export are built (Step L, not device tested). Edit and Settings remain placeholders. ML Kit adds internet permission and sends diagnostics to Google (see README, Privacy).
 - `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
 - `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
 

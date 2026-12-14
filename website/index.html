@@ -36,6 +36,25 @@
     footer{padding:30px 0;color:var(--muted);font-size:13px;border-top:1px solid #ffffff12;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
     @media(max-width:760px){.links{gap:12px;font-size:12px}.hero{grid-template-columns:1fr;padding:62px 0;gap:40px}.device{max-width:310px}.screen{height:430px}.grid{grid-template-columns:1fr}.about{grid-template-columns:1fr}.download{align-items:flex-start;flex-direction:column}h1{font-size:56px}}
     @media(max-width:390px){.links{gap:9px;font-size:11px}.wrap{width:min(100% - 28px,1080px)}}
+    .pal{position:fixed;right:22px;bottom:22px;z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:14px}
+    .pal-card{position:relative;width:260px;margin-top:52px;background:#fffaf0;color:#14130f;border:2px solid #14130f;border-radius:20px;box-shadow:5px 6px 0 #000;animation:pal-in .5s ease both}
+    .pal-card[hidden]{display:none}
+    .pal-msg{display:block;padding:18px 34px 18px 22px;font-size:14px;font-weight:700;line-height:1.55}.pal-msg:hover{text-decoration:underline}
+    .pal-close{position:absolute;top:6px;right:8px;border:0;background:none;color:#14130f;font-size:18px;line-height:1;padding:4px;cursor:pointer}
+    .pal-cat{position:absolute;right:42px;bottom:calc(100% - 7px);width:72px;height:60px;overflow:visible;pointer-events:none}
+    .pal-body{animation:pal-bob 2.4s ease-in-out infinite}
+    .pal-tail{transform-origin:58px 50px;animation:pal-wag 1.2s ease-in-out infinite alternate}
+    .pal-eye{transform-box:fill-box;transform-origin:center;animation:pal-blink 4s infinite}
+    .pal-heart{opacity:0;animation:pal-float 2.4s ease-out infinite}
+    .pal-btn{width:64px;height:64px;padding:0;border:2px solid #14130f;border-radius:50%;overflow:hidden;background:#fffaf0;box-shadow:4px 5px 0 #000;cursor:pointer;transition:transform .2s}
+    .pal-btn:hover{transform:translateY(-3px)}.pal-btn img{width:100%;height:100%;display:block;object-fit:cover}
+    @keyframes pal-in{from{opacity:0;transform:translateY(14px) scale(.92)}}
+    @keyframes pal-bob{50%{transform:translateY(-3px)}}
+    @keyframes pal-wag{from{transform:rotate(-10deg)}to{transform:rotate(16deg)}}
+    @keyframes pal-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+    @keyframes pal-float{0%{opacity:0;transform:translateY(6px)}30%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
+    @media(max-width:760px){.pal{right:14px;bottom:14px}.pal-card{width:220px}.pal-btn{width:54px;height:54px}footer{padding-bottom:96px}}
+    @media(prefers-reduced-motion:reduce){.pal *{animation:none!important}}
   </style>
 </head>
 <body>
@@ -68,5 +87,38 @@
 </main>
 <footer class="wrap"><span>© <span id="year"></span> PIXORA · Created by Lavish Chauhan</span></footer>
 <script>document.getElementById('year').textContent=new Date().getFullYear()</script>
+<aside class="pal" aria-label="Support PIXORA">
+  <div class="pal-card" id="pal-card">
+    <svg class="pal-cat" viewBox="0 0 72 60" aria-hidden="true">
+      <path class="pal-heart" fill="#ff8fa3" d="M62 8c-2-4-8-2-6 2l6 6 6-6c2-4-4-6-6-2z"/>
+      <g stroke="#14130f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#fff">
+        <g class="pal-tail" fill="none"><path d="M56 50C70 50 70 36 65 30" stroke-width="7"/><path d="M56 50C70 50 70 36 65 30" stroke="#fff" stroke-width="3"/></g>
+        <g class="pal-body">
+          <path d="M22 54C20 34 58 32 58 54Z"/>
+          <path d="M9 27L10 9L21 17Q28 15 35 17L46 9L47 27C50 49 6 49 9 27Z"/>
+          <ellipse class="pal-eye" cx="20" cy="30" rx="2" ry="3" fill="#14130f" stroke="none"/>
+          <ellipse class="pal-eye" cx="36" cy="30" rx="2" ry="3" fill="#14130f" stroke="none"/>
+          <path d="M25 35q1.500 3 3 0q1.500 3 3 0" fill="none" stroke-width="1.5"/>
+          <path d="M3 32l8 1M4 39l8-2M53 32l-8 1M52 39l-8-2" stroke-width="1.2"/>
+          <ellipse cx="15" cy="36" rx="3" ry="2" fill="#ffc2cc" stroke="none"/><ellipse cx="41" cy="36" rx="3" ry="2" fill="#ffc2cc" stroke="none"/>
+          <ellipse cx="19" cy="52" rx="6" ry="4"/><ellipse cx="37" cy="52" rx="6" ry="4"/>
+        </g>
+      </g>
+    </svg>
+    <a class="pal-msg" href="https://github.com/phoenix001op/PIXORA" target="_blank" rel="noopener">Hi! If you love PIXORA, consider supporting my work with a ⭐ on GitHub!</a>
+    <button class="pal-close" type="button" aria-label="Close message">×</button>
+  </div>
+  <button class="pal-btn" type="button" aria-label="Show or hide message" aria-controls="pal-card" aria-expanded="true"><img alt=""></button>
+</aside>
+<script>
+(()=>{
+  const card=document.getElementById('pal-card'),btn=document.querySelector('.pal-btn');
+  btn.firstElementChild.src=document.querySelector('.logo').src;
+  const show=on=>{card.hidden=!on;btn.setAttribute('aria-expanded',on)};
+  btn.addEventListener('click',()=>show(card.hidden));
+  card.querySelector('.pal-close').addEventListener('click',()=>show(false));
+  if(matchMedia('(max-width:760px)').matches){const t=setTimeout(()=>show(false),6000);btn.addEventListener('click',()=>clearTimeout(t))}
+})();
+</script>
 </body>
 </html>

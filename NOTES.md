@@ -18,6 +18,10 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Website: kitty support bubble
+- `website/index.html`: fixed bottom-right widget (animated inline-SVG kitty, message linking to the GitHub repo, PIXORA logo button to show/hide). On screens 760px and narrower the message hides after 6 s. `docs/index.html` unchanged.
+- **Verification:** headless Chromium at 1366px and 390px (renders, close and reopen work). Not checked on a real phone or on the live deployment.
+
 ### Step H — Stage 4: tap-to-track, focus follows subject, composition hints
 - **Select a subject:** with Faces and/or Objects on, tapping a detected box selects it (`DetectionHub.selectAt` -> `SubjectTracker.selectAt`, smallest box under the finger wins, 2% tap padding). The tap then focuses on the subject centre. A tap anywhere else is the normal tap-to-focus from Stage 3, unchanged.
 - **Follow it:** `SubjectTracker` matches by ML Kit tracking id, falls back to overlap/proximity, smooths the box. If the subject is missing the box is kept but drawn dimmed with "Subject out of view… tap to stop"; after 1.5 s it is dropped and "Subject lost" shows for 2 s. No stale box is presented as live.

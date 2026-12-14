@@ -113,7 +113,9 @@
 <script>
 (()=>{
   const card=document.getElementById('pal-card'),btn=document.querySelector('.pal-btn');
-  btn.firstElementChild.src=document.querySelector('.logo').src;
+  const pic=btn.firstElementChild;
+  pic.onerror=()=>{pic.onerror=null;pic.src=document.querySelector('.logo').src};
+  pic.src='https://github.com/phoenix001op.png?size=128';
   const show=on=>{card.hidden=!on;btn.setAttribute('aria-expanded',on)};
   btn.addEventListener('click',()=>show(card.hidden));
   card.querySelector('.pal-close').addEventListener('click',()=>show(false));

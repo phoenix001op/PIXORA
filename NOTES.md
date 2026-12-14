@@ -19,7 +19,7 @@ This is the project handoff for the next development session. Read it before cha
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
 ### Website: kitty support bubble
-- `website/index.html`: fixed bottom-right widget (animated inline-SVG kitty, message linking to the GitHub repo, round button with the owner's GitHub profile picture, loaded from github.com with the PIXORA logo as fallback, to show/hide). On screens 760px and narrower the message hides after 6 s. `docs/index.html` unchanged.
+- `website/index.html`: fixed bottom-right widget (animated inline-SVG kitty, message linking to the GitHub repo, round button with the owner's profile picture (`website/avatar.png`, cropped from the `My-website` repo, PIXORA logo as fallback) to show/hide). On screens 760px and narrower the message hides after 6 s. `docs/index.html` unchanged.
 - **Verification:** headless Chromium at 1366px and 390px (renders, close and reopen work). Not checked on a real phone or on the live deployment.
 
 ### Step H — Stage 4: tap-to-track, focus follows subject, composition hints

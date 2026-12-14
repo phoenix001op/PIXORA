@@ -5,9 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import android.content.ContentUris
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -34,6 +37,9 @@ fun FramedRoot() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     var cameraLive by remember { mutableStateOf(false) }
+    var galleryFullScreen by remember { mutableStateOf(false) }
+    // Photo the camera's thumbnail asked the gallery to open, or -1.
+    var openPhotoId by rememberSaveable { mutableLongStateOf(-1L) }
 
     val navigateTo: (Destination) -> Unit = { destination ->
         navController.navigate(destination.route) {
@@ -42,7 +48,8 @@ fun FramedRoot() {
             restoreState = true
         }
     }
-    val showBottomBar = !(currentRoute == Destination.Camera.route && cameraLive)
+    val showBottomBar = !(currentRoute == Destination.Camera.route && cameraLive) &&
+        !(currentRoute == Destination.Gallery.route && galleryFullScreen)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -56,10 +63,23 @@ fun FramedRoot() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(Destination.Camera.route) {
-                CameraScreen(onNavigate = navigateTo, onLiveChanged = { cameraLive = it })
+                CameraScreen(
+                    onNavigate = navigateTo,
+                    onLiveChanged = { cameraLive = it },
+                    onOpenPhoto = { uri ->
+                        openPhotoId = ContentUris.parseId(uri)
+                        navigateTo(Destination.Gallery)
+                    },
+                )
             }
             composable(Destination.Edit.route) { EditorScreen() }
-            composable(Destination.Gallery.route) { GalleryScreen() }
+            composable(Destination.Gallery.route) {
+                GalleryScreen(
+                    openPhotoId = openPhotoId,
+                    onOpenHandled = { openPhotoId = -1L },
+                    onFullScreenChange = { galleryFullScreen = it },
+                )
+            }
             composable(Destination.Settings.route) { SettingsScreen() }
         }
     }

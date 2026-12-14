@@ -1,8 +1,6 @@
 package com.framed.app.ui.camera
 
 import android.Manifest
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
@@ -63,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -73,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.framed.app.R
 import com.framed.app.ai.detection.DetectionHub
@@ -83,6 +84,8 @@ import com.framed.app.data.camera.CameraCapabilities
 import com.framed.app.data.camera.CameraController
 import com.framed.app.data.camera.ManualCameraSettings
 import com.framed.app.data.camera.ZoomStops
+import com.framed.app.data.gallery.PhotoLoader
+import com.framed.app.data.gallery.PhotoRepository
 import com.framed.app.navigation.Destination
 import com.framed.app.ui.components.PermissionGate
 import com.framed.app.ui.theme.FramedAmber
@@ -108,18 +111,20 @@ private val Bad = Color(0xFFFFB4AB)
 fun CameraScreen(
     onNavigate: (Destination) -> Unit = {},
     onLiveChanged: (Boolean) -> Unit = {},
+    onOpenPhoto: (Uri) -> Unit = {},
 ) {
     PermissionGate(
         permission = Manifest.permission.CAMERA,
         title = stringResource(R.string.permission_camera_title),
         rationale = stringResource(R.string.permission_camera_rationale),
-    ) { LiveCameraScreen(onNavigate, onLiveChanged) }
+    ) { LiveCameraScreen(onNavigate, onLiveChanged, onOpenPhoto) }
 }
 
 @Composable
 private fun LiveCameraScreen(
     onNavigate: (Destination) -> Unit,
     onLiveChanged: (Boolean) -> Unit,
+    onOpenPhoto: (Uri) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -231,18 +236,17 @@ private fun LiveCameraScreen(
 
     fun openLastPhoto() {
         val uri = lastPhoto
-        if (uri == null) {
-            onNavigate(Destination.Gallery)
-            return
-        }
+        if (uri == null) onNavigate(Destination.Gallery) else onOpenPhoto(uri)
+    }
+
+    // The thumbnail shows the newest saved photo, also after a restart or a deletion in the gallery.
+    var resumes by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    LaunchedEffect(resumes) {
         try {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "image/jpeg")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-            )
-        } catch (e: ActivityNotFoundException) {
-            statusMessage = "No app on this phone can open photos."
+            lastPhoto = withContext(Dispatchers.IO) { PhotoRepository(context).load() }.firstOrNull()?.uri
+        } catch (e: Exception) {
+            // No access to the library (Android 8 and 9): keep whatever was taken this session.
         }
     }
 
@@ -254,7 +258,9 @@ private fun LiveCameraScreen(
 
     LaunchedEffect(lastPhoto) {
         val uri = lastPhoto
-        thumbnail = if (uri == null) null else withContext(Dispatchers.IO) { PhotoThumbnail.load(context, uri) }
+        thumbnail = if (uri == null) null else withContext(Dispatchers.IO) {
+            PhotoLoader.thumbnail(context, uri, 192)?.asImageBitmap()
+        }
     }
     LaunchedEffect(focusMessage) {
         if (focusMessage != null) {

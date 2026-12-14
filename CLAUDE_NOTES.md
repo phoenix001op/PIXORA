@@ -6,7 +6,8 @@ Read [NOTES.md](NOTES.md) first. It is the current source of truth: status, deve
 
 - Stages 1, 2 and 3: complete (owner validated Stages 2 and 3 on a physical phone, 2026-12-10).
 - Stage 4: implemented in Steps E to H (grid, level, ML Kit face + object detection, tap-to-track with focus following, composition hints). CI passes (`testDebugUnitTest assembleDebug`, run 48506332612). **Not tested on a device, so not marked complete.** The device test script is in NOTES.md.
-- Stages 5 to 10: not started.
+- Stage 8 (gallery and export): implemented ahead of 5 to 7, not device tested (checklist in NOTES.md).
+- Stages 5, 6, 7, 9 and 10: not started.
 
 ## Next development task
 

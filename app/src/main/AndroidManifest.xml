@@ -8,6 +8,14 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Gallery: lets it list PIXORA photos made by an earlier install. Without it, Android 10+ still shows
+         the photos this install created. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
     <!-- Camera hardware is used, but the app still installs on devices where it is missing
          so it can show a proper "camera unavailable" message. -->
     <uses-feature

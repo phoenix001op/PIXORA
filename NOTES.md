@@ -18,6 +18,12 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step L — Stage 8: gallery and export (done before Stages 5 to 7 at the owner's request)
+- New: `data/gallery/PhotoRepository.kt` (MediaStore list, details, delete, export), `data/gallery/PhotoLoader.kt` (upright decoding, thumbnail cache), `image/gallery/` (day grouping, sizes, names, zoom limits; unit-tested), `ui/gallery/` (grid, viewer, zoom, dialogs, permissions).
+- The camera thumbnail now shows the newest saved photo (also after a restart) and opens it in the gallery. `ui/camera/PhotoThumbnail.kt` was removed.
+- No Room database and no image-loading library: MediaStore holds everything these features need.
+- **Verification:** CI (unit tests + APK). **Not verified on device** (checklist in "Stage 8").
+
 ### Step K — Stage 4 code review fixes (no device)
 Found by reading the code against the Stage 4 checklist:
 - Focus ring was offset by half the frame (positioned from the frame centre, not its top-left).
@@ -330,6 +336,34 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 - Horizon help is the accelerometer level. There is no image-based horizon detection.
 - Hint thresholds are heuristics (see Step F). They are tuned by reasoning, not by data; expect to adjust them after device testing.
 - Toggles are in memory; Settings (Stage 9) will persist them and add the performance-mode interval for `SubjectAnalyzer.minIntervalMs`.
+
+---
+
+## Stage 8 — Gallery and export
+
+**Status: Implemented (Step L). Waiting for device testing; not complete.** Spec agreed with the owner on 2026-12-14.
+
+### Scope
+- Grid of PIXORA photos, newest first, grouped by day.
+- Full-screen viewer: swipe, pinch and double-tap zoom, share, delete with confirmation, details (date, size, dimensions, ISO, shutter, aperture, focal length).
+- Export a copy: full, 2048 px or 1080 px long side; JPEG quality 95, 85 or 70. The original is not changed.
+- The camera thumbnail opens the latest photo in the viewer.
+- Photo access is optional on Android 10+ (needed only to list photos from an earlier install).
+- Not included: favourites, albums, video. Exporting edited photos waits for the editor (Stage 6).
+
+### Acceptance checklist
+- [ ] Grid lists PIXORA photos newest first under the right day headings.
+- [ ] Viewer shows photos upright; swipe, pinch, pan and double-tap work.
+- [ ] Share opens the system sheet and the receiving app gets the picture.
+- [ ] Delete asks first, removes the photo from the phone and moves to the next one.
+- [ ] Details match the photo.
+- [ ] Each export size and quality saves an upright copy with its date and exposure data; the original is unchanged.
+- [ ] The camera thumbnail opens the latest photo, also after restarting the app.
+- [ ] After a reinstall, "Allow access" brings back older photos.
+
+### Known limits
+- A full-size export of a very large photo can run out of memory; the app says so and suggests a smaller size.
+- Only photos named `PIXORA_*` or stored in `Pictures/PIXORA` are listed.
 
 ---
 

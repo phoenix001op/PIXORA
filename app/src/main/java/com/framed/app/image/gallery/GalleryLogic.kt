@@ -46,6 +46,10 @@ fun sampleSize(width: Int, height: Int, maxEdge: Int): Int {
 fun exportName(sourceName: String, maxEdge: Int?, quality: Int): String =
     "${sourceName.substringBeforeLast('.')}_${maxEdge ?: "full"}_q$quality.jpg"
 
+/** File name of a copy made with a film look; keeps the PIXORA_ prefix so it is listed in the gallery. */
+fun filmName(sourceName: String, lookId: String): String =
+    "${sourceName.substringBeforeLast('.')}_film_$lookId.jpg"
+
 fun formatBytes(bytes: Long): String = when {
     bytes >= 1_000_000L -> String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
     bytes >= 1_000L -> "${bytes / 1_000L} KB"

@@ -13,7 +13,9 @@ If the new APK will not install over an older one, uninstall the old app first. 
 |---|---|
 | Camera preview, capture and controls (Stages 2 and 3) | Done, tested on a phone by the owner (2026-12-10) |
 | Grid, level, face and object detection, tap-to-track, composition hints (Stage 4) | Built, **not yet tested on a phone** |
-| Gallery and export (Stage 8, built ahead of 5 to 7) | Built, **not yet tested on a phone** |
+| Gallery and export (Stage 8, built ahead of 6 and 7) | Built, **not yet tested on a phone** |
+| Film looks (Stage 5): 11 looks, strength slider, saved as a copy from the gallery viewer | Built, **not yet tested on a phone** |
+| New app icon (aperture logo from the website) | Built, **not yet tested on a phone** |
 | Pro-camera screen layout | Built, **not yet tested on a phone** |
 | Edit and Settings screens | Placeholders |
 
@@ -56,7 +58,7 @@ Package `com.framed.app`. Screens are Compose; camera and photo-library work sit
 ```
 data/        camera (CameraX), gallery (MediaStore)
 ai/          detection, composition, tracking
-image/       gallery logic (grouping, export sizes, zoom limits)
+image/       gallery logic (grouping, export sizes, zoom limits), processing (film looks)
 ui/          camera, gallery, editor, settings, components, theme
 navigation/  Destination, FramedRoot
 ```
@@ -69,7 +71,7 @@ navigation/  Destination, FramedRoot
 | 2 | Live CameraX preview and capture | Done (device tested) |
 | 3 | Camera controls, aspect ratios, manual controls | Done (device tested) |
 | 4 | AI composition, subject detection and tracking | Implemented, CI passing; device validation pending |
-| 5 | Film presets and image processing | Planned |
+| 5 | Film presets and image processing | Implemented (gallery viewer > Film); device validation pending |
 | 6 | Photo editor | Planned |
 | 7 | Frames and date stamps | Planned |
 | 8 | Gallery and export | Implemented; device validation pending |

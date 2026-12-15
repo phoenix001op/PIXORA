@@ -13,7 +13,9 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.framed.app.data.camera.formatShutterNanos
 import com.framed.app.image.gallery.exportName
+import com.framed.app.image.gallery.filmName
 import com.framed.app.image.gallery.formatBytes
+import com.framed.app.image.processing.FilmLook
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -134,17 +136,39 @@ class PhotoRepository(context: Context) {
      * Saves a new JPEG copy of [photo], upright, with its long side limited to [maxEdge] (null = full size).
      * The original is not modified. A partly written copy is removed.
      */
-    fun export(photo: Photo, maxEdge: Int?, quality: Int): Uri {
-        val bitmap = PhotoLoader.decode(appContext, photo.uri, maxEdge)
+    fun export(photo: Photo, maxEdge: Int?, quality: Int): Uri =
+        saveJpeg(photo, PhotoLoader.decode(appContext, photo.uri, maxEdge), exportName(photo.name, maxEdge, quality), quality)
+
+    /**
+     * Saves a copy of [photo] with a film look applied, upright, long side limited to [FILM_MAX_EDGE] so it fits
+     * in memory on ordinary phones. The original is not modified.
+     */
+    fun applyLook(photo: Photo, look: FilmLook, intensity: Float, quality: Int = 92): Uri {
+        val source = PhotoLoader.decode(appContext, photo.uri, FILM_MAX_EDGE)
+        val processed = try {
+            FilmBitmap.apply(source, look, intensity)
+        } finally {
+            source.recycle()
+        }
+        return saveJpeg(photo, processed, filmName(photo.name, look.id), quality)
+    }
+
+    /** Writes [bitmap] (recycled afterwards) as a new gallery JPEG named [name], carrying camera data over. */
+    private fun saveJpeg(photo: Photo, bitmap: Bitmap, name: String, quality: Int): Uri {
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, exportName(photo.name, maxEdge, quality))
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PIXORA")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
         }
-        val target = resolver.insert(collection, values) ?: throw IOException("Could not create the copy.")
+        val target = try {
+            resolver.insert(collection, values) ?: throw IOException("Could not create the copy.")
+        } catch (e: Exception) {
+            bitmap.recycle()
+            throw e
+        }
         var saved = false
         try {
             val output = resolver.openOutputStream(target) ?: throw IOException("Could not write the copy.")
@@ -182,6 +206,8 @@ class PhotoRepository(context: Context) {
     }
 
     private companion object {
+        const val FILM_MAX_EDGE = 4096
+
         val COPIED_TAGS = listOf(
             ExifInterface.TAG_DATETIME,
             ExifInterface.TAG_DATETIME_ORIGINAL,

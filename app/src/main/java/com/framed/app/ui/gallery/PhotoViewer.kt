@@ -51,6 +51,7 @@ import com.framed.app.data.gallery.DeleteResult
 import com.framed.app.data.gallery.Photo
 import com.framed.app.data.gallery.PhotoLoader
 import com.framed.app.data.gallery.PhotoRepository
+import com.framed.app.image.processing.FilmLooks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,6 +84,9 @@ internal fun PhotoViewer(
     // Export choice waiting for the storage permission (Android 8 and 9).
     var pendingEdge by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingQuality by rememberSaveable { mutableStateOf(0) }
+    var filmOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingLook by rememberSaveable { mutableStateOf(0) }
+    var pendingStrength by rememberSaveable { mutableStateOf(1f) }
 
     BackHandler(onBack = onClose)
     LaunchedEffect(message) {
@@ -151,6 +155,25 @@ internal fun PhotoViewer(
         }
     }
 
+    fun film(photo: Photo, lookIndex: Int, strength: Float) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val look = FilmLooks.all[lookIndex]
+            message = try {
+                withContext(Dispatchers.IO) { repository.applyLook(photo, look, strength) }
+                onChanged()
+                filmOpen = false
+                "${look.name} copy saved to Pictures/PIXORA"
+            } catch (e: OutOfMemoryError) {
+                "Not enough memory to process this photo."
+            } catch (e: Exception) {
+                e.localizedMessage ?: "Could not apply this look."
+            }
+            busy = false
+        }
+    }
+
     // Android 8 and 9 need storage permission to change the shared photo library.
     val deletePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -167,6 +190,15 @@ internal fun PhotoViewer(
         else if (!granted) message = "Storage permission is needed to save copies."
     }
 
+    val filmPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val photo = photos.firstOrNull { it.id == pendingId }
+        if (granted && photo != null) film(photo, pendingLook, pendingStrength)
+        else if (!granted) message = "Storage permission is needed to save copies."
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
@@ -221,9 +253,29 @@ internal fun PhotoViewer(
             TextButton(onClick = { if (!share(context, current)) message = "Could not share this photo." }) {
                 Text("Share")
             }
+            TextButton(onClick = { filmOpen = true }, enabled = !busy) { Text("Film") }
             TextButton(onClick = { dialog = ViewerDialog.EXPORT }, enabled = !busy) { Text("Export") }
             TextButton(onClick = { dialog = ViewerDialog.DETAILS }) { Text("Details") }
             TextButton(onClick = { dialog = ViewerDialog.DELETE }, enabled = !busy) { Text("Delete") }
+        }
+    }
+        if (filmOpen) {
+            FilmEditor(
+                photo = current,
+                busy = busy,
+                message = message,
+                onClose = { filmOpen = false },
+                onSave = { lookIndex, strength ->
+                    if (needsStoragePermission(context)) {
+                        pendingId = current.id
+                        pendingLook = lookIndex
+                        pendingStrength = strength
+                        filmPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        film(current, lookIndex, strength)
+                    }
+                },
+            )
         }
     }
 

@@ -18,6 +18,18 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step N — Stage 5: film looks and image processing (owner asked to "complete stage 5"; no separate spec was agreed, so this default scope was chosen)
+- **Engine (`image/processing/`, pure Kotlin, 14 unit tests):** `FilmLook` (exposure, contrast, saturation, warmth, tint, fade, split-toning, grain, vignette), `FilmLooks` (Original + 11 looks with original names, none copying a commercial film), `FilmProcessor` (lookup tables per channel, then saturation, toning, vignette, grain; blended with the original by strength; processed in bands so the result is identical to whole-image processing).
+- **Android side:** `data/gallery/FilmBitmap.kt` (banded bitmap processing), `PhotoRepository.applyLook` (saves a new JPEG copy up to 4096 px on the long side with date and exposure data carried over; the original is never changed; shared writer with Export).
+- **UI:** gallery viewer has a new **Film** button. `ui/gallery/FilmEditor.kt`: live preview, a thumbnail strip of every look, strength slider, Save copy. Copies are named `PIXORA_..._film_<look>.jpg` and show up in the gallery.
+- **Not included (honest limits):** looks are not shown live in the camera viewfinder and are not applied to photos as they are taken; the Edit tab is still a placeholder (Stage 6 will reuse this engine); no OpenCV (not needed, keeps the APK small).
+- **Verification:** CI (unit tests + APK). **Not verified on device:** how the looks actually look on real photos (values were chosen by reasoning, expect to tune them), speed and memory on a 12 MP+ photo.
+
+### Step M — App icon from the website logo
+- The launcher icon is now the aperture-iris logo from `website/index.html` (it only exists there as a 128 px embedded image). Adaptive icon: gradient background (`drawable/ic_launcher_background.xml`), the ring and iris as the foreground (`drawable-nodpi/ic_launcher_foreground.png`, enlarged to 432 px so it is slightly soft), and a one-colour vector for themed icons (`ic_launcher_monochrome.xml`, drawn by hand, not traced from the logo). The old brackets-and-ring vector was removed.
+- If the owner has a larger or vector version of the logo, replace the foreground PNG with it.
+- **Verification:** previewed as a circle and rounded square on the build machine. **Not verified on a phone.**
+
 ### Step L — Stage 8: gallery and export (done before Stages 5 to 7 at the owner's request)
 - New: `data/gallery/PhotoRepository.kt` (MediaStore list, details, delete, export), `data/gallery/PhotoLoader.kt` (upright decoding, thumbnail cache), `image/gallery/` (day grouping, sizes, names, zoom limits; unit-tested), `ui/gallery/` (grid, viewer, zoom, dialogs, permissions).
 - The camera thumbnail now shows the newest saved photo (also after a restart) and opens it in the gallery. `ui/camera/PhotoThumbnail.kt` was removed.
@@ -336,6 +348,20 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 - Horizon help is the accelerometer level. There is no image-based horizon detection.
 - Hint thresholds are heuristics (see Step F). They are tuned by reasoning, not by data; expect to adjust them after device testing.
 - Toggles are in memory; Settings (Stage 9) will persist them and add the performance-mode interval for `SubjectAnalyzer.minIntervalMs`.
+
+---
+
+## Stage 5 — Film looks and image processing
+
+**Status: Implemented (Step N). Waiting for device testing; not complete.** Scope chosen by the assistant (see Step N); change it if you want something else.
+
+### Acceptance checklist
+- [ ] Viewer > Film opens the preview; every look changes the picture and Original shows it unchanged.
+- [ ] The strength slider fades smoothly between the original and the full look.
+- [ ] Save copy makes a new photo in the gallery, upright, named `..._film_<look>.jpg`; the original is unchanged.
+- [ ] Black and white looks are really black and white; grain looks like film, not coloured noise; vignette darkens only the corners.
+- [ ] A large photo (12 MP or more) saves without crashing; if memory runs out, the message says so.
+- [ ] The looks are pleasant enough to ship. Tell the assistant which to retune or drop.
 
 ---
 

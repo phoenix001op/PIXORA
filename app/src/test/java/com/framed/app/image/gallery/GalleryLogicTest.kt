@@ -46,6 +46,11 @@ class GalleryLogicTest {
     }
 
     @Test
+    fun filmCopiesNameTheLook() {
+        assertEquals("PIXORA_1_film_noir.jpg", filmName("PIXORA_1.jpg", "noir"))
+    }
+
+    @Test
     fun bytesAreReadable() {
         assertEquals("512 B", formatBytes(512))
         assertEquals("12 KB", formatBytes(12_345))

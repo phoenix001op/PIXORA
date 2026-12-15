@@ -400,6 +400,65 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 
 ---
 
+## Stage 11 — AI Shot Finder (Framed-style guided composition)
+
+**Status: Planned. This is a new, independent feature; it has not been implemented or device-tested.** Build it as a new stage without changing or duplicating the existing Stage 4 detection/tracking pipeline.
+
+### Goal
+
+Help the user find a strong camera angle and composition for the scene in front of them. The feature should analyse the live camera view, suggest a useful framing/angle, and guide the user to reposition the phone until the composition is close to the suggestion. It is a camera assistant, not an automatic shutter: the user remains in control and takes the photo.
+
+### Core experience
+
+1. **Start scanning:** Add a clearly labelled AI Shot Finder entry point in the camera UI. The user explicitly starts and stops scanning.
+2. **Analyse the scene on-device:** Reuse the existing CameraX preview frames and Stage 4 detection/tracking services where suitable. Identify available subjects and scene layout from real detections. Do not pretend the app understands objects or scene details that the available models cannot recognise.
+3. **Recommend a shot:** Present one or more practical composition suggestions when enough information is available, such as subject placement, headroom, distance/framing, or a wider/tighter composition. Explain recommendations in short, understandable language. If confidence is low or no suitable subject is found, say so rather than inventing a recommendation.
+4. **Show a target guide:** Display a subtle target frame/subject-position guide over the live preview. The guide should communicate the suggested placement and remain aligned with the actual preview crop at 4:3, 16:9 and 1:1, and with front/rear camera mirroring and rotation.
+5. **Guide phone movement:** Compare the current composition with the suggested target and provide simple directional guidance (for example, move left/right, tilt slightly up/down, move closer/farther, or widen the framing) only when supported by the measured difference. Avoid rapidly changing instructions; stabilise recommendations so the guidance does not flicker.
+6. **Alignment feedback:** Show a clear, accessible alignment/progress indicator that improves as the live composition approaches the target. Define and test the scoring logic; do not display arbitrary scores unrelated to the actual frame.
+7. **Capture remains user-controlled:** When alignment is good, show a ready/steady state and let the user press the normal shutter. Do not silently take a photo. Keep ordinary camera controls available and provide an obvious way to exit the assistant.
+8. **Graceful fallback:** If detection is unavailable, the camera cannot provide analysis frames, or no useful subject can be tracked, explain the limitation and allow normal camera use without crashing or blocking capture.
+
+### Engineering requirements
+
+- First inspect the current repository implementation before coding. Reuse Stage 4 `SubjectAnalyzer`, `DetectionHub`, `SubjectTracker`, `CompositionAdvisor`, `FrameGeometry`, and CameraX analysis plumbing where appropriate. Extend existing abstractions only when needed; do not create a second ML Kit detector, second ImageAnalysis use case, or duplicate tracking pipeline.
+- Keep analysis on-device. Do not upload camera frames, images, or scene data to a server.
+- Keep camera lifecycle, frame ownership/closing, and executor use safe. Analysis must not interfere with preview, capture, focus, zoom, ratios, or manual camera controls.
+- Separate pure shot-recommendation/scoring logic from Android UI where practical and cover it with unit tests.
+- Make overlays use the same preview-frame coordinate system and crop assumptions as Stage 4. Verify portrait/landscape, 4:3, 16:9, 1:1, front and rear cameras.
+- Keep UI usable on the owner's reported 1600×720 phone screen: no clipped controls, hidden instructions, or overlays that cover the shutter.
+- Respect accessibility: readable text, sufficient contrast, and guidance that does not rely on colour alone.
+- Keep scanning opt-in, provide a visible scanning state and stop control, and avoid unnecessary continuous analysis when the feature is off.
+- Do not claim professional/AI-level scene understanding unless the implementation and tests demonstrate it. Document model limitations honestly.
+
+### Acceptance checklist
+
+- [ ] User can start and stop AI Shot Finder from the camera screen.
+- [ ] Live scene analysis uses the existing Stage 4 pipeline where possible; no duplicate detector or analysis stream is introduced.
+- [ ] A real detected subject can be selected/recommended, and the recommendation is based on measured frame data.
+- [ ] Suggested target framing/placement is drawn accurately over the preview at every supported ratio and lens.
+- [ ] Directional guidance corresponds to the measured difference between current and target composition and remains stable.
+- [ ] Alignment score/progress changes consistently with actual alignment; thresholds are covered by unit tests.
+- [ ] A clear ready state appears when the target is reached; photo capture still requires the user's shutter tap.
+- [ ] No-subject, low-confidence, and unsupported-analysis cases show honest fallback messages and preserve normal camera use.
+- [ ] Existing preview, capture, focus, zoom, flash, aspect ratios, manual controls, Stage 4 detection and tracking continue to work.
+- [ ] Layout is checked on the owner's 1600×720 screen; all controls and guidance remain visible.
+- [ ] Unit tests and `./gradlew testDebugUnitTest assembleDebug` pass in CI.
+- [ ] Physical-device tests cover rear/front cameras, portrait/landscape, all supported ratios, guidance stability, alignment feedback, and capture.
+- [ ] NOTES.md and README.md are updated with actual implementation and device-test results; do not mark Stage 11 complete from CI alone.
+
+### Implementation order for Claude
+
+1. Read README.md, NOTES.md, and inspect the current Stage 4 camera/detection/composition code before editing.
+2. Write a short implementation plan identifying the exact existing classes to reuse and any minimal interfaces that need extension.
+3. Implement the pure recommendation/target/scoring logic first with unit tests.
+4. Wire it into the existing analysis flow and camera UI without adding a parallel detector or analysis use case.
+5. Add the target overlay, stable movement guidance, alignment feedback, and user-controlled capture state.
+6. Run unit tests and build; fix regressions in existing camera features.
+7. Record what is implemented, what CI proves, what remains unverified, and a practical device-test checklist. Keep status as planned/in progress until physical-device validation is recorded.
+
+---
+
 ## Build and test
 
 Windows PowerShell:

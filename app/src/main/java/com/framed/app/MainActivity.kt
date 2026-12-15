@@ -6,11 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.framed.app.navigation.FramedRoot
+import com.framed.app.ui.onboarding.StartupPermissions
 import com.framed.app.ui.theme.FramedTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // Dark is the default look; the theme setting is persisted and applied in Stage 9.
         enableEdgeToEdge(
@@ -19,7 +22,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             FramedTheme(darkTheme = true) {
-                FramedRoot()
+                StartupPermissions { FramedRoot() }
             }
         }
     }

@@ -6,4 +6,11 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Shown the instant the app is tapped, until the first screen is drawn (instead of a black window). -->
+    <style name="Theme.Pixora.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/pixora_black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Pixora</item>
+    </style>
 </resources>

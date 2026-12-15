@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,10 +95,14 @@ internal fun FilmEditor(
             FilmLooks.all.map { FilmBitmap.apply(small, it, 1f).asImageBitmap() }
         }
     }
-    val preview by produceState<ImageBitmap?>(null, base, selected, intensity) {
+    // The look is processed once, at full strength. The strength slider only changes how much of it is drawn
+    // over the original (the same result as processing at that strength), so dragging it needs no processing.
+    val original = remember(base) { base?.asImageBitmap() }
+    val styled by produceState<ImageBitmap?>(null, base, selected) {
+        value = null
         val source = base ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            FilmBitmap.apply(source, FilmLooks.all[selected], intensity).asImageBitmap()
+            FilmBitmap.apply(source, FilmLooks.all[selected], 1f).asImageBitmap()
         }
     }
 
@@ -111,13 +116,18 @@ internal fun FilmEditor(
         }
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val shown = preview
+            val shown = original
             if (shown != null) {
-                Image(shown, "${look.name} preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            } else if (base == null) {
-                Text("Loading…", color = Color.White)
+                Image(shown, "Original photo", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                styled?.let {
+                    Image(
+                        it, "${look.name} preview", Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit, alpha = intensity,
+                    )
+                }
+                if (styled == null && !look.isIdentity) CircularProgressIndicator()
             } else {
-                CircularProgressIndicator()
+                Text("Loading…", color = Color.White)
             }
             message?.let {
                 Text(

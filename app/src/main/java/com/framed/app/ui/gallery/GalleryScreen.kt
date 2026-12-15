@@ -115,7 +115,7 @@ fun GalleryScreen(
             error = null
         } catch (e: SecurityException) {
             photos = emptyList()
-            error = "Allow photo access to see your PIXORA photos."
+            error = "Photo access is needed to show your PIXORA photos."
         } catch (e: Exception) {
             photos = emptyList()
             error = e.localizedMessage ?: "Could not read the photo library."
@@ -179,7 +179,7 @@ private fun AccessBanner(denied: Boolean, onAllow: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Photos from an earlier install may be hidden.",
+            "Allow photo access to also see photos from before you reinstalled PIXORA.",
             Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,

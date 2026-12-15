@@ -18,6 +18,13 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step O — owner feedback after device test: slider lag, slow start, permissions first
+- **Owner result:** Stage 5 and the new icon work on the phone. Reported: slight lag on the film strength slider, and a 5 to 7 s black screen when opening the app.
+- **Slider:** the look is now processed once per look at full strength and the slider only changes the alpha it is drawn with over the original (identical to processing at that strength). Dragging no longer processes anything. Saving still uses the processor at the chosen strength.
+- **Start-up:** added `androidx.core:core-splashscreen`; the logo on the app's dark background shows the instant the app is tapped instead of a black window. This hides the wait; it does not make the app start faster. The likely cause of the wait is the debug build (about 100 MB, no code shrinking, no baseline profile) plus first launch after an install, when Android is still optimising the app. **Not measured** (no device here). If it is still slow on the second launch, next step is an optimised (R8 + baseline profile) build for the download.
+- **Permissions first:** new `ui/onboarding/StartupPermissions.kt` is the first screen. It asks for camera and photos in one prompt, explains each, requires camera, treats photos as optional (the app opens anyway and the Gallery explains how to allow it later), and is shown once unless camera access is lost. Other start-up messages were reworded (camera gate, gallery banner, placeholder panes).
+- **Verification:** CI. **Not verified on device.**
+
 ### Step N — Stage 5: film looks and image processing (owner asked to "complete stage 5"; no separate spec was agreed, so this default scope was chosen)
 - **Engine (`image/processing/`, pure Kotlin, 14 unit tests):** `FilmLook` (exposure, contrast, saturation, warmth, tint, fade, split-toning, grain, vignette), `FilmLooks` (Original + 11 looks with original names, none copying a commercial film), `FilmProcessor` (lookup tables per channel, then saturation, toning, vignette, grain; blended with the original by strength; processed in bands so the result is identical to whole-image processing).
 - **Android side:** `data/gallery/FilmBitmap.kt` (banded bitmap processing), `PhotoRepository.applyLook` (saves a new JPEG copy up to 4096 px on the long side with date and exposure data carried over; the original is never changed; shared writer with Export).

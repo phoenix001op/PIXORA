@@ -487,6 +487,37 @@ Help the user find a strong camera angle and composition for the scene in front 
 
 ---
 
+## Stage 10 — Testing, fixes, APKs
+
+**Status: In progress. Nothing here is device-validated. CI (unit tests + debug APK) is green on `main` as of Stage 9 (run 50244873154).**
+
+### What CI covers and does not
+- Covers: Kotlin compiles; the JUnit tests in `app/src/test` pass; the debug APK builds.
+- Does not cover: the release build (code shrinking is on there, so ML Kit / CameraX can break only in release), lint, any UI, camera, sensor or storage behaviour. `.github/workflows/qa-checks.yml` (manual, lint + release build) is prepared but **not yet on `main`**.
+- There is no `androidTest` folder: no instrumented or UI tests exist yet.
+
+### Combined device test script (Stages 4 to 9, one pass)
+Install the latest APK, then:
+1. **Startup:** splash then camera; permissions asked first. (Step O)
+2. **Camera basics (Stages 2, 3):** capture, ratios 4:3 / 16:9 / 1:1, flash, pinch zoom, tap focus, exposure, manual ISO / shutter / focus, front/back switch.
+3. **Stage 4:** the "Stage 4 device test script" above, items 1 to 10.
+4. **Stage 9:** Settings switches and ratio are applied when the camera opens; changes made in the camera are remembered after closing the app; Battery saver keeps boxes working but slower and cooler; Reset asks first and sets everything off, 4:3, Standard.
+5. **Stage 8:** gallery grid by day, viewer swipe / pinch / double-tap, share, delete with confirmation, details, export sizes and qualities, camera thumbnail opens the latest photo.
+6. **Stage 5:** Gallery > photo > Film: every look changes the picture, strength slider, Save copy; the original stays unchanged.
+7. **Stage 6:** Edit tab: pick a photo (upright?), crop ratios, rotate, flip (the preview must show them), brightness / contrast / saturation, undo / redo / reset, Save as new photo; a 12 MP+ photo does not crash.
+8. **Stage 7:** Gallery > photo > Frame: each frame, date stamp corners / formats / colours (the date must match the photo and stay inside it), Save copy.
+9. **Layout:** nothing clipped on the 1600x720 screen, in portrait and landscape.
+10. **Release readiness:** note phone model, Android version, anything slow, hot or crashing.
+
+Record pass/fail per item in the Device test log. Fix failures from a failing unit test where the logic is pure.
+
+### Open work for this stage
+- Put `qa-checks.yml` on `main`, run it, fix lint errors and any release-only crash (start with ProGuard rules for ML Kit).
+- Release APKs need a signing key (`keystore.properties`, never committed); the owner has not set one, so only the debug APK is published.
+- Unit tests for the Stage 6 editor maths are still missing.
+
+---
+
 ## Build and test
 
 Windows PowerShell:

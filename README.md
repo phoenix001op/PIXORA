@@ -78,7 +78,7 @@ navigation/  Destination, FramedRoot
 | 7 | Frames and date stamps (gallery viewer > Frame) | Built, CI passing; **not yet tested on a phone** |
 | 8 | Gallery and export | Done (device tested) |
 | 9 | Settings and performance mode | Built, CI passing; device validation pending |
-| 10 | Testing, fixes, APKs | Planned |
+| 10 | Testing, fixes, APKs | In progress: combined device test script in NOTES.md; release build and lint not yet checked |
 | 11 | AI Shot Finder: scene-aware shot suggestions and guided composition | Planned |
 
 ## Privacy

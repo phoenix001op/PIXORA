@@ -1,0 +1,45 @@
+name: PIXORA QA checks
+
+# Manual only. Runs lint and the release build (code shrinking on), which the normal build does not cover.
+# It never publishes anything and does not block pushes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: Lint and release build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testDebugUnitTest
+      - name: Lint (debug)
+        id: lint
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintDebug
+      - name: Release build (unsigned, shrunk)
+        id: release
+        continue-on-error: true
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PIXORA-lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+      - name: Fail if lint or release failed
+        if: steps.lint.outcome == 'failure' || steps.release.outcome == 'failure'
+        run: |
+          echo "lint: ${{ steps.lint.outcome }}, release: ${{ steps.release.outcome }}"
+          exit 1

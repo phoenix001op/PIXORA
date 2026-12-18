@@ -15,11 +15,11 @@ import kotlin.math.min
 /** Draws a frame and an optional date stamp around a bitmap. */
 object FrameBitmap {
     /** Returns a new bitmap; [source] is left untouched. */
-    fun render(source: Bitmap, style: FrameStyle, stamp: DateStamp?, zone: ZoneId = ZoneId.systemDefault()): Bitmap {
-        val layout = FrameLayout.of(source.width, source.height, style)
+    fun render(source: Bitmap, frameStyle: FrameStyle, stamp: DateStamp?, zone: ZoneId = ZoneId.systemDefault()): Bitmap {
+        val layout = FrameLayout.of(source.width, source.height, frameStyle)
         val out = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        canvas.drawColor(Color.rgb((style.colour shr 16) and 0xFF, (style.colour shr 8) and 0xFF, style.colour and 0xFF))
+        canvas.drawColor(Color.rgb((frameStyle.colour shr 16) and 0xFF, (frameStyle.colour shr 8) and 0xFF, frameStyle.colour and 0xFF))
         canvas.drawBitmap(source, layout.photoX.toFloat(), layout.photoY.toFloat(), null)
         if (stamp != null) {
             val side = min(source.width, source.height)

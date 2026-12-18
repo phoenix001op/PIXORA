@@ -32,13 +32,13 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
-### Step S — Stage 9: settings and performance mode (not pushed, not built yet)
+### Step S — Stage 9: settings and performance mode (CI green, not device tested)
 - **Scope (chosen by the assistant, no spec existed):** the Settings tab replaces its placeholder. It holds: Grid, Level, Face detection, Object detection and Composition hints (how the camera opens), the default photo ratio, **Performance mode**, an About/privacy note and Reset settings (asks first, photos untouched).
 - **Persistence:** `data/settings/AppSettings.kt` (SharedPreferences `pixora_settings`, on the phone only). The camera now starts from these values and writes them back when the user changes a switch or the ratio, so it opens the way it was left. Detection switches that were "in memory only" in Stage 4 are therefore now saved.
 - **Performance mode:** `ai/detection/PerformanceMode.kt` (unit-tested). Standard = analyse a frame every 120 ms (the Stage 4 value); Battery saver = every 500 ms. It only sets `SubjectAnalyzer.minIntervalMs`; it does not touch preview, capture or photo quality. Read when the camera screen opens, so a change in Settings applies the next time the camera is opened.
 - `PendingStagePane.kt` removed (no screen uses it any more).
 - **Honest limits:** no dark/light theme switch, no language, no save-quality or location settings; the focus-follow interval (1.2 s) is not changed by Battery saver; detection left on can use battery (that is why it can be turned off here).
-- **Verification:** none yet; written without a compiler, CI has not run. **Not verified on a phone:** that the camera opens with the saved state, that Battery saver lowers heat while boxes still follow, that Reset works.
+- **Verification:** CI run 50244873154 passed first time (unit tests incl. `PerformanceModeTest`, and `assembleDebug`). **Not verified on a phone:** that the camera opens with the saved state, that Battery saver lowers heat while boxes still follow, that Reset works.
 
 ### Step R — Stage 7: frames and date stamps (CI green, not device tested)
 - **Scope (chosen by the assistant, no spec existed):** from the gallery viewer, **Frame** button opens `ui/gallery/FrameEditor.kt`: 5 frames (None, Thin White, Gallery White, Black, Instant with a deeper bottom strip) and an optional date stamp (4 corners, 2 formats, amber or white) using the photo's capture date. Save copy writes `PIXORA_..._frame_<id>[_date].jpg`; the original is never changed.

@@ -18,7 +18,7 @@ If the new APK will not install over an older one, uninstall the old app first. 
 | New app icon (aperture logo from the website) | Built, **not yet tested on a phone** |
 | Pro-camera screen layout | Built, **not yet tested on a phone** |
 | Edit screen (Stage 6 initial implementation) | Implemented (merged to main); device validation pending |
-| Settings screen and performance mode (Stage 9) | Written, not yet built or tested |
+| Settings screen and performance mode (Stage 9) | Built, CI passing; **not yet tested on a phone** |
 | AI Shot Finder (Stage 11): scene analysis, framing recommendations and live alignment guidance | Planned |
 
 CI runs the unit tests and builds the APK. It cannot test camera or screen behaviour. See [NOTES.md](NOTES.md) for the development log, device test steps and next work.
@@ -77,7 +77,7 @@ navigation/  Destination, FramedRoot
 | 6 | Photo editor: crop presets, rotate/flip, brightness/contrast/saturation, undo/redo, save as a new copy | Implemented; device validation pending |
 | 7 | Frames and date stamps (gallery viewer > Frame) | Built, CI passing; **not yet tested on a phone** |
 | 8 | Gallery and export | Done (device tested) |
-| 9 | Settings and performance mode | Written; CI and device validation pending |
+| 9 | Settings and performance mode | Built, CI passing; device validation pending |
 | 10 | Testing, fixes, APKs | Planned |
 | 11 | AI Shot Finder: scene-aware shot suggestions and guided composition | Planned |
 

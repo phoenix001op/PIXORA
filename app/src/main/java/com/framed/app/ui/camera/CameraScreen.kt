@@ -52,6 +52,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import com.framed.app.data.settings.AppSettings
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -140,7 +141,8 @@ private fun LiveCameraScreen(
     val portrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
-    var aspect by remember { mutableStateOf(ratios[0]) }
+    val settings = remember(context) { AppSettings(context) }
+    var aspect by remember { mutableStateOf(settings.aspect) }
     var capabilities by remember { mutableStateOf<CameraCapabilities?>(null) }
     var cameraReady by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
@@ -151,8 +153,8 @@ private fun LiveCameraScreen(
     var exposure by remember { mutableStateOf(0f) }
     var guidesOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    var gridOn by rememberSaveable { mutableStateOf(false) }
-    var levelOn by rememberSaveable { mutableStateOf(false) }
+    var gridOn by rememberSaveable { mutableStateOf(settings.gridOn) }
+    var levelOn by rememberSaveable { mutableStateOf(settings.levelOn) }
     var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
     var dial by remember { mutableStateOf(DialParam.AUTO) }
     var focusMessage by remember { mutableStateOf<String?>(null) }
@@ -164,9 +166,9 @@ private fun LiveCameraScreen(
     var thumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
 
     // Stage 4 detection. Detection results live in the hub, so a new frame redraws only the overlay.
-    var facesOn by rememberSaveable { mutableStateOf(false) }
-    var objectsOn by rememberSaveable { mutableStateOf(false) }
-    var hintsOn by rememberSaveable { mutableStateOf(false) }
+    var facesOn by rememberSaveable { mutableStateOf(settings.facesOn) }
+    var objectsOn by rememberSaveable { mutableStateOf(settings.objectsOn) }
+    var hintsOn by rememberSaveable { mutableStateOf(settings.hintsOn) }
     val detection = remember { DetectionHub() }
     val aimPolicy = remember { FocusAimPolicy() }
     val analyzer = remember {
@@ -352,6 +354,16 @@ private fun LiveCameraScreen(
     // Detection runs only while a feature is on. With both off the analyzer is detached, CameraX delivers no
     // frames to the app, and there is no analysis work at all.
     val analysisSupported = capabilities?.supportsAnalysis == true
+    // Remember the camera's switches and ratio for next time, and apply the saved performance mode.
+    LaunchedEffect(gridOn, levelOn, facesOn, objectsOn, hintsOn, aspect) {
+        settings.gridOn = gridOn
+        settings.levelOn = levelOn
+        settings.facesOn = facesOn
+        settings.objectsOn = objectsOn
+        settings.hintsOn = hintsOn
+        settings.aspect = aspect
+    }
+    LaunchedEffect(analyzer) { analyzer.minIntervalMs = settings.performance.analysisIntervalMs }
     LaunchedEffect(analyzer, facesOn, objectsOn, hintsOn, lensFacing, analysisSupported) {
         analyzer.detectFaces = facesOn
         analyzer.detectObjects = objectsOn

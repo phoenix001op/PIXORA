@@ -11,7 +11,7 @@ This is the project handoff for the next development session. Read it before cha
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
 - Source root: `app/src/main/java/com/framed/app/`.
 - Stage 6 editor is merged to `main` (Steps P and Q); CI passes, device behaviour unverified.
-- Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Gallery and export are built (Step L, not device tested). Edit and Settings remain placeholders. ML Kit adds internet permission and sends diagnostics to Google (see README, Privacy).
+- Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Gallery and export are built (Step L, not device tested). Settings is built (Step S). ML Kit adds internet permission and sends diagnostics to Google (see README, Privacy).
 - `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
 - `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
 
@@ -31,6 +31,14 @@ This is the project handoff for the next development session. Read it before cha
 - **Verification:** source committed on a separate branch. **Not yet verified:** Gradle compilation, unit tests, APK build, image orientation/crop correctness, memory use on large photos, and physical-device UI. Do not mark Stage 6 complete until CI and device checks pass.
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
+
+### Step S — Stage 9: settings and performance mode (not pushed, not built yet)
+- **Scope (chosen by the assistant, no spec existed):** the Settings tab replaces its placeholder. It holds: Grid, Level, Face detection, Object detection and Composition hints (how the camera opens), the default photo ratio, **Performance mode**, an About/privacy note and Reset settings (asks first, photos untouched).
+- **Persistence:** `data/settings/AppSettings.kt` (SharedPreferences `pixora_settings`, on the phone only). The camera now starts from these values and writes them back when the user changes a switch or the ratio, so it opens the way it was left. Detection switches that were "in memory only" in Stage 4 are therefore now saved.
+- **Performance mode:** `ai/detection/PerformanceMode.kt` (unit-tested). Standard = analyse a frame every 120 ms (the Stage 4 value); Battery saver = every 500 ms. It only sets `SubjectAnalyzer.minIntervalMs`; it does not touch preview, capture or photo quality. Read when the camera screen opens, so a change in Settings applies the next time the camera is opened.
+- `PendingStagePane.kt` removed (no screen uses it any more).
+- **Honest limits:** no dark/light theme switch, no language, no save-quality or location settings; the focus-follow interval (1.2 s) is not changed by Battery saver; detection left on can use battery (that is why it can be turned off here).
+- **Verification:** none yet; written without a compiler, CI has not run. **Not verified on a phone:** that the camera opens with the saved state, that Battery saver lowers heat while boxes still follow, that Reset works.
 
 ### Step R — Stage 7: frames and date stamps (CI green, not device tested)
 - **Scope (chosen by the assistant, no spec existed):** from the gallery viewer, **Frame** button opens `ui/gallery/FrameEditor.kt`: 5 frames (None, Thin White, Gallery White, Black, Instant with a deeper bottom strip) and an optional date stamp (4 corners, 2 formats, amber or white) using the photo's capture date. Save copy writes `PIXORA_..._frame_<id>[_date].jpg`; the original is never changed.

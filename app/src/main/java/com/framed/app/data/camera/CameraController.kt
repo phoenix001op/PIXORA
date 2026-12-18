@@ -79,6 +79,7 @@ data class ManualCameraSettings(
 )
 
 /** Lifecycle-bound CameraX controller. All image writes remain on-device. */
+@androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
 class CameraController(context: Context) {
     private val appContext = context.applicationContext
     private val mainExecutor = ContextCompat.getMainExecutor(appContext)

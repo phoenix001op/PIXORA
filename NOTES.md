@@ -521,6 +521,13 @@ Install the latest APK, then:
 
 Record pass/fail per item in the Device test log. Fix failures from a failing unit test where the logic is pure.
 
+### QA workflow result (run 50248885675, 2026-12-18)
+- `qa-checks.yml` is on `main` and was run. **Unit tests pass. The release build (unsigned, code shrinking on) succeeds**, so R8 did not break ML Kit / CameraX at build time; whether the release APK *runs* is untested (it is unsigned, so it cannot be installed).
+- **Lint (debug): 34 errors, 62 warnings.**
+  - 26 `UnsafeOptInUsageError` in `CameraController.kt` (Camera2 interop used without lint's `androidx.annotation.OptIn` marker). Fixed with a class-level `@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)`; re-run to confirm.
+  - 8 `ProduceStateDoesNotAssignValue` (FilmEditor, FrameEditor, GalleryDialogs, GalleryScreen, PhotoViewer). The code does assign `value` in each, and the gallery and film screens work on the owner's phone, so these look like lint false positives. Not changed; the lint step does not gate CI.
+  - Warnings: 51 `GradleDependency` (newer library versions exist), 6 `UnusedResources`, 3 `AndroidGradlePluginVersion`, 1 `OldTargetApi`, 1 `DataExtractionRules`. None looked at yet; dependency upgrades need the owner's approval.
+
 ### Open work for this stage
 - Put `qa-checks.yml` on `main`, run it, fix lint errors and any release-only crash (start with ProGuard rules for ML Kit).
 - Release APKs need a signing key (`keystore.properties`, never committed); the owner has not set one, so only the debug APK is published.

@@ -17,7 +17,8 @@ If the new APK will not install over an older one, uninstall the old app first. 
 | Film looks (Stage 5): 11 looks, strength slider, saved as a copy from the gallery viewer | Built, **not yet tested on a phone** |
 | New app icon (aperture logo from the website) | Built, **not yet tested on a phone** |
 | Pro-camera screen layout | Built, **not yet tested on a phone** |
-| Edit and Settings screens | Placeholders |
+| Edit screen (Stage 6 initial implementation) | Implemented (merged to main); device validation pending |
+| Settings screen | Placeholder |
 | AI Shot Finder (Stage 11): scene analysis, framing recommendations and live alignment guidance | Planned |
 
 CI runs the unit tests and builds the APK. It cannot test camera or screen behaviour. See [NOTES.md](NOTES.md) for the development log, device test steps and next work.
@@ -73,7 +74,7 @@ navigation/  Destination, FramedRoot
 | 3 | Camera controls, aspect ratios, manual controls | Done (device tested) |
 | 4 | AI composition, subject detection and tracking | Implemented, CI passing; device validation pending |
 | 5 | Film presets and image processing | Implemented (gallery viewer > Film); device validation pending |
-| 6 | Photo editor | Planned |
+| 6 | Photo editor: crop presets, rotate/flip, brightness/contrast/saturation, undo/redo, save as a new copy | Implemented; device validation pending |
 | 7 | Frames and date stamps | Planned |
 | 8 | Gallery and export | Implemented; device validation pending |
 | 9 | Settings and performance mode | Planned |

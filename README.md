@@ -1,5 +1,9 @@
 # PIXORA
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/phoenix001op/PIXORA/main/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png" alt="PIXORA app logo" width="180" />
+</p>
+
 A native Android photography app. Kotlin, Jetpack Compose, Material 3, CameraX and ML Kit. Original UI and branding.
 
 - **Download:** [latest APK](https://github.com/phoenix001op/PIXORA/releases/download/latest/PIXORA.apk) (debug build, rebuilt on every push to `main`)

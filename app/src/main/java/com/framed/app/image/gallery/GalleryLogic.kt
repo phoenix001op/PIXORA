@@ -50,6 +50,10 @@ fun exportName(sourceName: String, maxEdge: Int?, quality: Int): String =
 fun filmName(sourceName: String, lookId: String): String =
     "${sourceName.substringBeforeLast('.')}_film_$lookId.jpg"
 
+/** File name of a copy with a frame and/or date stamp; keeps the PIXORA_ prefix so it is listed in the gallery. */
+fun frameName(sourceName: String, frameId: String, stamped: Boolean): String =
+    "${sourceName.substringBeforeLast('.')}_frame_$frameId${if (stamped) "_date" else ""}.jpg"
+
 fun formatBytes(bytes: Long): String = when {
     bytes >= 1_000_000L -> String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
     bytes >= 1_000L -> "${bytes / 1_000L} KB"

@@ -51,6 +51,8 @@ import com.framed.app.data.gallery.DeleteResult
 import com.framed.app.data.gallery.Photo
 import com.framed.app.data.gallery.PhotoLoader
 import com.framed.app.data.gallery.PhotoRepository
+import com.framed.app.image.frames.DateStamp
+import com.framed.app.image.frames.FrameStyles
 import com.framed.app.image.processing.FilmLooks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -86,6 +88,8 @@ internal fun PhotoViewer(
     var pendingQuality by rememberSaveable { mutableStateOf(0) }
     var filmOpen by rememberSaveable { mutableStateOf(false) }
     var pendingLook by rememberSaveable { mutableStateOf(0) }
+    var frameOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingFrame by remember { mutableStateOf<Pair<Int, DateStamp?>?>(null) }
     var pendingStrength by rememberSaveable { mutableStateOf(1f) }
 
     BackHandler(onBack = onClose)
@@ -174,6 +178,25 @@ internal fun PhotoViewer(
         }
     }
 
+    fun frame(photo: Photo, styleIndex: Int, stamp: DateStamp?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val style = FrameStyles.all[styleIndex]
+            message = try {
+                withContext(Dispatchers.IO) { repository.applyFrame(photo, style, stamp) }
+                onChanged()
+                frameOpen = false
+                "Framed copy saved to Pictures/PIXORA"
+            } catch (e: OutOfMemoryError) {
+                "Not enough memory to process this photo."
+            } catch (e: Exception) {
+                e.localizedMessage ?: "Could not frame this photo."
+            }
+            busy = false
+        }
+    }
+
     // Android 8 and 9 need storage permission to change the shared photo library.
     val deletePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -195,6 +218,15 @@ internal fun PhotoViewer(
     ) { granted ->
         val photo = photos.firstOrNull { it.id == pendingId }
         if (granted && photo != null) film(photo, pendingLook, pendingStrength)
+        else if (!granted) message = "Storage permission is needed to save copies."
+    }
+
+    val framePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val photo = photos.firstOrNull { it.id == pendingId }
+        val request = pendingFrame
+        if (granted && photo != null && request != null) frame(photo, request.first, request.second)
         else if (!granted) message = "Storage permission is needed to save copies."
     }
 
@@ -254,6 +286,7 @@ internal fun PhotoViewer(
                 Text("Share")
             }
             TextButton(onClick = { filmOpen = true }, enabled = !busy) { Text("Film") }
+            TextButton(onClick = { frameOpen = true }, enabled = !busy) { Text("Frame") }
             TextButton(onClick = { dialog = ViewerDialog.EXPORT }, enabled = !busy) { Text("Export") }
             TextButton(onClick = { dialog = ViewerDialog.DETAILS }) { Text("Details") }
             TextButton(onClick = { dialog = ViewerDialog.DELETE }, enabled = !busy) { Text("Delete") }
@@ -273,6 +306,23 @@ internal fun PhotoViewer(
                         filmPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     } else {
                         film(current, lookIndex, strength)
+                    }
+                },
+            )
+        }
+        if (frameOpen) {
+            FrameEditor(
+                photo = current,
+                busy = busy,
+                message = message,
+                onClose = { frameOpen = false },
+                onSave = { styleIndex, stamp ->
+                    if (needsStoragePermission(context)) {
+                        pendingId = current.id
+                        pendingFrame = styleIndex to stamp
+                        framePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        frame(current, styleIndex, stamp)
                     }
                 },
             )

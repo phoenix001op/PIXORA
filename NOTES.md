@@ -32,6 +32,12 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
+### Step R — Stage 7: frames and date stamps (not pushed, not built yet)
+- **Scope (chosen by the assistant, no spec existed):** from the gallery viewer, **Frame** button opens `ui/gallery/FrameEditor.kt`: 5 frames (None, Thin White, Gallery White, Black, Instant with a deeper bottom strip) and an optional date stamp (4 corners, 2 formats, amber or white) using the photo's capture date. Save copy writes `PIXORA_..._frame_<id>[_date].jpg`; the original is never changed.
+- **Code:** pure logic in `image/frames/Frames.kt` (border sizes as a share of the shorter side, frame layout, stamp text and position; unit-tested in `FramesTest`), drawing in `data/gallery/FrameBitmap.kt`, saving in `PhotoRepository.applyFrame` (shared writer, long side up to 4096 px before framing), `frameName` in `GalleryLogic.kt`.
+- **Honest limits:** the date is the capture date from the media library, not read from the picture; no custom text, fonts or frame colours; the editor does not frame photos from the Edit tab (Stage 6) in one step, save the edit first, then frame the copy; no frames in the live camera.
+- **Verification:** none yet. Written without a compiler (no Android SDK here); CI has not run on it. **Not verified:** compilation, the unit tests, how it looks, memory on large photos.
+
 ### Step O — owner feedback after device test: slider lag, slow start, permissions first
 - **Owner result:** Stage 5 and the new icon work on the phone. Reported: slight lag on the film strength slider, and a 5 to 7 s black screen when opening the app.
 - **Slider:** the look is now processed once per look at full strength and the slider only changes the alpha it is drawn with over the original (identical to processing at that strength). Dragging no longer processes anything. Saving still uses the processor at the chosen strength.

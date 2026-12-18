@@ -13,7 +13,10 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.framed.app.data.camera.formatShutterNanos
 import com.framed.app.image.gallery.exportName
+import com.framed.app.image.frames.DateStamp
+import com.framed.app.image.frames.FrameStyle
 import com.framed.app.image.gallery.filmName
+import com.framed.app.image.gallery.frameName
 import com.framed.app.image.gallery.formatBytes
 import com.framed.app.image.processing.FilmLook
 import java.io.IOException
@@ -151,6 +154,20 @@ class PhotoRepository(context: Context) {
             source.recycle()
         }
         return saveJpeg(photo, processed, filmName(photo.name, look.id), quality)
+    }
+
+    /**
+     * Saves a copy of [photo] with [style] and an optional date [stamp], upright, long side limited to
+     * [FILM_MAX_EDGE] before framing. The original is not modified.
+     */
+    fun applyFrame(photo: Photo, style: FrameStyle, stamp: DateStamp?, quality: Int = 92): Uri {
+        val source = PhotoLoader.decode(appContext, photo.uri, FILM_MAX_EDGE)
+        val framed = try {
+            FrameBitmap.render(source, style, stamp)
+        } finally {
+            source.recycle()
+        }
+        return saveJpeg(photo, framed, frameName(photo.name, style.id, stamp != null), quality)
     }
 
     /** Writes [bitmap] (recycled afterwards) as a new gallery JPEG named [name], carrying camera data over. */

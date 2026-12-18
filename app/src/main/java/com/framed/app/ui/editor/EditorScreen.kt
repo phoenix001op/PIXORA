@@ -2,7 +2,6 @@ package com.framed.app.ui.editor
 
 import android.content.ContentValues
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -39,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.framed.app.data.gallery.PhotoLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +68,8 @@ private data class EditState(
     val contrast: Float = 1f,
     val saturation: Float = 1f,
 )
+
+private const val MAX_EDIT_EDGE = 4096
 
 private val cropOptions = listOf("Original", "1:1", "4:3", "16:9")
 
@@ -100,7 +103,7 @@ fun EditorScreen() {
             scope.launch {
                 try {
                     val loaded = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                        PhotoLoader.decode(context, uri, MAX_EDIT_EDGE)
                     }
                     if (loaded == null) message = "This image could not be opened."
                     else {
@@ -119,6 +122,19 @@ fun EditorScreen() {
                     busy = false
                 }
             }
+        }
+    }
+
+    // Crop, rotate and flip are shown on a reduced copy so the preview matches what is saved.
+    val shown by produceState<Bitmap?>(null, source, settings.crop, settings.rotation, settings.flipX, settings.flipY) {
+        val original = source ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val small = if (maxOf(original.width, original.height) > 1280) {
+                val k = 1280f / maxOf(original.width, original.height)
+                Bitmap.createScaledBitmap(original, (original.width * k).toInt().coerceAtLeast(1),
+                    (original.height * k).toInt().coerceAtLeast(1), true)
+            } else original
+            applyGeometry(small, settings)
         }
     }
 
@@ -158,7 +174,7 @@ fun EditorScreen() {
                 .background(Color(0xFF090909), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            val bitmap = source
+            val bitmap = shown
             if (bitmap == null) {
                 Text("Select a photo to preview your edits.", color = Color.White)
             } else {
@@ -274,7 +290,7 @@ private fun EditorSlider(
     }
 }
 
-private fun renderEdited(source: Bitmap, state: EditState): Bitmap {
+private fun applyGeometry(source: Bitmap, state: EditState): Bitmap {
     var working = source
     val ratio = when (state.crop) {
         "1:1" -> 1f
@@ -302,6 +318,11 @@ private fun renderEdited(source: Bitmap, state: EditState): Bitmap {
         }
         working = Bitmap.createBitmap(working, 0, 0, working.width, working.height, matrix, true)
     }
+    return working
+}
+
+private fun renderEdited(source: Bitmap, state: EditState): Bitmap {
+    val working = applyGeometry(source, state)
     val result = Bitmap.createBitmap(working.width, working.height, Bitmap.Config.ARGB_8888)
     val sat = state.saturation
     val sr = 0.213f * (1f - sat)

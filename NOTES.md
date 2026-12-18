@@ -10,12 +10,19 @@ This is the project handoff for the next development session. Read it before cha
 - Kotlin, Jetpack Compose, Material 3; Gradle wrapper 8.14.3; AGP 8.7.3; Kotlin 2.0.21; compile/target SDK 35; min SDK 26; Java 17.
 - Namespace/application ID remain `com.framed.app`; the visible app name is PIXORA. Do not casually change the application ID during Stages 2–3 because that changes the installed app identity.
 - Source root: `app/src/main/java/com/framed/app/`.
-- Stage 6 editor is now implemented on branch `stage6-photo-editor`; its build and device behaviour remain unverified until CI and a phone test pass.
+- Stage 6 editor is merged to `main` (Steps P and Q); CI passes, device behaviour unverified.
 - Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Gallery and export are built (Step L, not device tested). Edit and Settings remain placeholders. ML Kit adds internet permission and sends diagnostics to Google (see README, Privacy).
 - `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
 - `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
 
 ## Development log (newest first — add an entry after every step)
+
+### Step Q — Stage 6 review and fixes (merged to main)
+- Reviewed the `stage6-photo-editor` branch (Step P). CI on the branch passed (run 50061579874).
+- **Bug fixed:** the preview showed only brightness/contrast/saturation; crop, rotate and flip were invisible until saved. The preview now renders those on a reduced copy (max 1280 px), so it matches the saved copy.
+- **Bug fixed:** the picker decoded with `BitmapFactory`, which ignores EXIF orientation (camera photos could open sideways and save wrong) and had no size limit. It now uses `PhotoLoader.decode` (upright, long side max 4096).
+- **Known, not fixed:** every slider drag step is an undo step (30 max); the editor picks via the system picker, not the gallery; no EXIF copied; no unit tests for the editor maths (it lives in the composable file).
+- **Verification:** CI only (compile + existing tests). **Not verified on a phone.** Stage 6 stays "implemented, device validation pending".
 
 ### Step P — Stage 6: non-destructive photo editor (initial implementation)
 - Replaced the Edit placeholder with a working editor screen. Users can select an image through Android's photo picker, preview edits, choose Original / 1:1 / 4:3 / 16:9 centre crops, rotate in 90-degree steps, flip horizontally/vertically, and adjust brightness, contrast and saturation.

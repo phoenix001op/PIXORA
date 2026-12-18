@@ -75,7 +75,7 @@ navigation/  Destination, FramedRoot
 | 4 | AI composition, subject detection and tracking | Implemented, CI passing; device validation pending |
 | 5 | Film presets and image processing | Implemented (gallery viewer > Film); device validation pending |
 | 6 | Photo editor: crop presets, rotate/flip, brightness/contrast/saturation, undo/redo, save as a new copy | Implemented; device validation pending |
-| 7 | Frames and date stamps (gallery viewer > Frame) | Written, not yet built or tested |
+| 7 | Frames and date stamps (gallery viewer > Frame) | Built, CI passing; **not yet tested on a phone** |
 | 8 | Gallery and export | Done (device tested) |
 | 9 | Settings and performance mode | Planned |
 | 10 | Testing, fixes, APKs | Planned |

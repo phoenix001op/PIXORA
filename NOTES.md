@@ -32,11 +32,11 @@ This is the project handoff for the next development session. Read it before cha
 
 Each entry: what changed, how it was verified, what is still unverified. CI = GitHub Actions `Build PIXORA APK` (compile only).
 
-### Step R — Stage 7: frames and date stamps (not pushed, not built yet)
+### Step R — Stage 7: frames and date stamps (CI green, not device tested)
 - **Scope (chosen by the assistant, no spec existed):** from the gallery viewer, **Frame** button opens `ui/gallery/FrameEditor.kt`: 5 frames (None, Thin White, Gallery White, Black, Instant with a deeper bottom strip) and an optional date stamp (4 corners, 2 formats, amber or white) using the photo's capture date. Save copy writes `PIXORA_..._frame_<id>[_date].jpg`; the original is never changed.
 - **Code:** pure logic in `image/frames/Frames.kt` (border sizes as a share of the shorter side, frame layout, stamp text and position; unit-tested in `FramesTest`), drawing in `data/gallery/FrameBitmap.kt`, saving in `PhotoRepository.applyFrame` (shared writer, long side up to 4096 px before framing), `frameName` in `GalleryLogic.kt`.
 - **Honest limits:** the date is the capture date from the media library, not read from the picture; no custom text, fonts or frame colours; the editor does not frame photos from the Edit tab (Stage 6) in one step, save the edit first, then frame the copy; no frames in the live camera.
-- **Verification:** none yet. Written without a compiler (no Android SDK here); CI has not run on it. **Not verified:** compilation, the unit tests, how it looks, memory on large photos.
+- **Verification:** written without a compiler. First CI run (50241591539) failed: a parameter named `style` clashed with `Paint.style` in `FrameBitmap`; renamed. Re-run **50241842687 passed** (unit tests incl. `FramesTest`, and `assembleDebug`). **Not verified on a phone:** how the frames and stamp look, stamp size and position, memory on large photos.
 
 ### Step O — owner feedback after device test: slider lag, slow start, permissions first
 - **Owner result:** Stage 5 and the new icon work on the phone. Reported: slight lag on the film strength slider, and a 5 to 7 s black screen when opening the app.

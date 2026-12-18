@@ -39,7 +39,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.CancellationException
 
 /** Longest manual shutter offered; longer exposures make the live preview unusably slow. */
 private const val MAX_MANUAL_SHUTTER_NS = 250_000_000L
@@ -268,9 +267,7 @@ class CameraController(context: Context) {
         return if (afOffAvailable) minFocus else 0f
     }
 
-    private fun isSuperseded(e: Exception): Boolean =
-        e is CancellationException || e.cause is CancellationException ||
-            e.cause is androidx.camera.core.CameraControl.OperationCanceledException
+    private fun isSuperseded(e: Exception): Boolean = isSupersededRequest(e)
 
     /**
      * Applies manual ISO / shutter / focus distance on the running camera through Camera2CameraControl (no
@@ -355,7 +352,10 @@ class CameraController(context: Context) {
         val future = active.cameraControl.setZoomRatio(ratio)
         future.addListener({
             try { future.get() }
-            catch (e: Exception) { onFailure(e.cause?.localizedMessage ?: "Zoom could not be applied.") }
+            catch (e: Exception) {
+                // A newer pinch / zoom value replaces the older request; that is not a camera error.
+                if (!isSuperseded(e)) onFailure(e.cause?.localizedMessage ?: "Zoom could not be applied.")
+            }
         }, mainExecutor)
     }
 
@@ -366,9 +366,10 @@ class CameraController(context: Context) {
             try {
                 future.get()
             } catch (e: Exception) {
-                // CameraX cancels an older exposure future when a newer slider value
-                // arrives. That is an expected superseded request, not a camera error.
-                if (e !is CancellationException && e.cause !is CancellationException) {
+                // CameraX cancels an older exposure future when a newer dial value arrives, reporting it as
+                // CameraControl.OperationCanceledException ("Cancelled by another setExposureCompensationIndex()").
+                // That is an expected superseded request, not a camera error.
+                if (!isSuperseded(e)) {
                     onFailure(e.cause?.localizedMessage ?: "Exposure could not be applied.")
                 }
             }

@@ -10,6 +10,10 @@ Read [NOTES.md](NOTES.md) first. It is the current source of truth: status, deve
 - Stage 5 (film looks, applied from the gallery viewer): implemented, not device tested. App icon replaced with the website logo.
 - Stages 6, 7, 9 and 10: not started.
 
+## Latest step
+
+Step T (NOTES.md, development log): fixes from two cloud-device recordings. The EV dial no longer shows CameraX's "Cancelled by another setExposureCompensationIndex()" and the gallery viewer's six actions fit narrow screens. Both need a re-test on a real phone. Gradle cannot run in the cloud sandbox (hosts blocked); GitHub Actions is the build check.
+
 ## Next development task
 
 Step J (pro-camera UI redesign, see NOTES.md) is CI green but not device tested. Get the owner's Stage 4 device results (script in NOTES.md), fix failures, tick the checklist. Then Stage 5 (film presets and image processing), which has no spec in NOTES.md yet: write one and agree it with the owner first, like Stage 4.

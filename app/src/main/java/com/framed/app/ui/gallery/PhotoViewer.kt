@@ -12,9 +12,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -281,15 +281,18 @@ internal fun PhotoViewer(
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            TextButton(onClick = { if (!share(context, current)) message = "Could not share this photo." }) {
-                Text("Share")
+        // Six actions share the width equally and keep their label on one line. Equal weights with small
+        // padding fit a 360 dp phone; before, fixed-width buttons pushed "Delete" off the edge or wrapped it
+        // to "Dele / te" on narrow screens.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+            ViewerAction("Share", Modifier.weight(1f)) {
+                if (!share(context, current)) message = "Could not share this photo."
             }
-            TextButton(onClick = { filmOpen = true }, enabled = !busy) { Text("Film") }
-            TextButton(onClick = { frameOpen = true }, enabled = !busy) { Text("Frame") }
-            TextButton(onClick = { dialog = ViewerDialog.EXPORT }, enabled = !busy) { Text("Export") }
-            TextButton(onClick = { dialog = ViewerDialog.DETAILS }) { Text("Details") }
-            TextButton(onClick = { dialog = ViewerDialog.DELETE }, enabled = !busy) { Text("Delete") }
+            ViewerAction("Film", Modifier.weight(1f), enabled = !busy) { filmOpen = true }
+            ViewerAction("Frame", Modifier.weight(1f), enabled = !busy) { frameOpen = true }
+            ViewerAction("Export", Modifier.weight(1f), enabled = !busy) { dialog = ViewerDialog.EXPORT }
+            ViewerAction("Details", Modifier.weight(1f)) { dialog = ViewerDialog.DETAILS }
+            ViewerAction("Delete", Modifier.weight(1f), enabled = !busy) { dialog = ViewerDialog.DELETE }
         }
     }
         if (filmOpen) {
@@ -353,6 +356,19 @@ internal fun PhotoViewer(
                 export(current, maxEdge, quality)
             }
         }
+    }
+}
+
+/** One viewer action: a text button that never wraps its label and has little side padding. */
+@Composable
+private fun ViewerAction(label: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+    ) {
+        Text(label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, style = MaterialTheme.typography.labelLarge)
     }
 }
 

@@ -31,6 +31,15 @@ jobs:
         id: release
         continue-on-error: true
         run: ./gradlew --no-daemon assembleRelease
+      - name: Print lint summary
+        if: always()
+        run: |
+          f=app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+          if [ -f "$f" ]; then
+            echo "== Errors by type =="; grep -E "^.*: Error: " "$f" | sed -E 's/.*\[([A-Za-z]+).*\]$/\1/' | sort | uniq -c | sort -rn
+            echo "== Warnings by type =="; grep -E "^.*: Warning: " "$f" | sed -E 's/.*\[([A-Za-z]+).*\]$/\1/' | sort | uniq -c | sort -rn
+            echo "== Every error =="; grep -E "^.*: Error: " "$f" | sed -E 's#.*/com/framed/app/##; s#.*/app/src/##' | cut -c1-230
+          else echo "no lint text report"; fi
       - name: Upload lint report
         if: always()
         uses: actions/upload-artifact@v4

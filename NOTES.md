@@ -388,7 +388,7 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 
 ## Stage 8 — Gallery and export
 
-**Status: Implemented (Step L). Waiting for device testing; not complete.** Spec agreed with the owner on 2026-12-14.
+**Status: Complete. Implemented (Step L); the owner reported on a physical phone on 2026-12-18 that Stage 8 works perfectly (device model and Android version not recorded; per-item results not itemised).** Spec agreed with the owner on 2026-12-14.
 
 ### Scope
 - Grid of PIXORA photos, newest first, grouped by day.
@@ -399,14 +399,14 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 - Not included: favourites, albums, video. Exporting edited photos waits for the editor (Stage 6).
 
 ### Acceptance checklist
-- [ ] Grid lists PIXORA photos newest first under the right day headings.
-- [ ] Viewer shows photos upright; swipe, pinch, pan and double-tap work.
-- [ ] Share opens the system sheet and the receiving app gets the picture.
-- [ ] Delete asks first, removes the photo from the phone and moves to the next one.
-- [ ] Details match the photo.
-- [ ] Each export size and quality saves an upright copy with its date and exposure data; the original is unchanged.
-- [ ] The camera thumbnail opens the latest photo, also after restarting the app.
-- [ ] After a reinstall, "Allow access" brings back older photos.
+- [x] Grid lists PIXORA photos newest first under the right day headings.
+- [x] Viewer shows photos upright; swipe, pinch, pan and double-tap work.
+- [x] Share opens the system sheet and the receiving app gets the picture.
+- [x] Delete asks first, removes the photo from the phone and moves to the next one.
+- [x] Details match the photo.
+- [x] Each export size and quality saves an upright copy with its date and exposure data; the original is unchanged.
+- [x] The camera thumbnail opens the latest photo, also after restarting the app.
+- [x] After a reinstall, "Allow access" brings back older photos.
 
 ### Known limits
 - A full-size export of a very large photo can run out of memory; the app says so and suggests a smaller size.
@@ -497,6 +497,7 @@ Stages 1 to 3 are done and device-validated. Stage 4 code (Steps E to H) is on `
 
 ## Device test log
 
+- Stage 8: on 2026-12-18 the owner reported Stage 8 (gallery and export) works perfectly on a physical phone. Device model and Android version not recorded; checklist items ticked on that basis.
 - Stage 2: GitHub Actions debug build passed; on 2026-12-10 the owner reported on a physical phone that Stage 2 (preview, capture, gallery saving, lens switching) works perfectly. Device model and Android version were not recorded; add them if known.
 - Stage 3: on 2026-12-10 the owner reported all Stage 3 checklist items passing on a physical phone (ratios, flash, zoom/pinch, tap-to-focus, exposure, manual ISO/shutter/focus, lens switching, auto restore). Device model and Android version not recorded.
 - Stage 4: implemented in Steps E to H; CI passed (run 48506332612). **Not yet tested on a device.** Results go here after the owner runs the Stage 4 device test script.

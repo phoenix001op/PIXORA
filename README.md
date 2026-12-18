@@ -13,7 +13,7 @@ If the new APK will not install over an older one, uninstall the old app first. 
 |---|---|
 | Camera preview, capture and controls (Stages 2 and 3) | Done, tested on a phone by the owner (2026-12-10) |
 | Grid, level, face and object detection, tap-to-track, composition hints (Stage 4) | Built, **not yet tested on a phone** |
-| Gallery and export (Stage 8, built ahead of 6 and 7) | Built, **not yet tested on a phone** |
+| Gallery and export (Stage 8, built ahead of 6 and 7) | Done, tested on a phone by the owner (2026-12-18) |
 | Film looks (Stage 5): 11 looks, strength slider, saved as a copy from the gallery viewer | Built, **not yet tested on a phone** |
 | New app icon (aperture logo from the website) | Built, **not yet tested on a phone** |
 | Pro-camera screen layout | Built, **not yet tested on a phone** |
@@ -76,7 +76,7 @@ navigation/  Destination, FramedRoot
 | 5 | Film presets and image processing | Implemented (gallery viewer > Film); device validation pending |
 | 6 | Photo editor: crop presets, rotate/flip, brightness/contrast/saturation, undo/redo, save as a new copy | Implemented; device validation pending |
 | 7 | Frames and date stamps | Planned |
-| 8 | Gallery and export | Implemented; device validation pending |
+| 8 | Gallery and export | Done (device tested) |
 | 9 | Settings and performance mode | Planned |
 | 10 | Testing, fixes, APKs | Planned |
 | 11 | AI Shot Finder: scene-aware shot suggestions and guided composition | Planned |

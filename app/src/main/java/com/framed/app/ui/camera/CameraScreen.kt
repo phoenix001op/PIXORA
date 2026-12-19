@@ -169,6 +169,9 @@ private fun LiveCameraScreen(
     var facesOn by rememberSaveable { mutableStateOf(settings.facesOn) }
     var objectsOn by rememberSaveable { mutableStateOf(settings.objectsOn) }
     var hintsOn by rememberSaveable { mutableStateOf(settings.hintsOn) }
+    // AI Shot Finder (Stage 11) is always off when the app starts: the user starts it each time.
+    var shotOn by rememberSaveable { mutableStateOf(false) }
+    var shotStartedDetection by rememberSaveable { mutableStateOf(false) }
     val detection = remember { DetectionHub() }
     val aimPolicy = remember { FocusAimPolicy() }
     val analyzer = remember {
@@ -234,6 +237,29 @@ private fun LiveCameraScreen(
         facesOn = next
         objectsOn = next
         hintsOn = next
+    }
+
+    fun setShotFinder(on: Boolean) {
+        if (!on) {
+            shotOn = false
+            // Put detection back the way it was if the Shot Finder was the one that switched it on.
+            if (shotStartedDetection) {
+                facesOn = false
+                objectsOn = false
+                shotStartedDetection = false
+            }
+            return
+        }
+        if (capabilities?.supportsAnalysis != true) {
+            statusMessage = "AI Shot Finder needs detection, which this camera cannot run while taking photos."
+            return
+        }
+        if (!(facesOn || objectsOn)) {
+            facesOn = true
+            objectsOn = true
+            shotStartedDetection = true
+        }
+        shotOn = true
     }
 
     fun openLastPhoto() {
@@ -364,12 +390,21 @@ private fun LiveCameraScreen(
         settings.aspect = aspect
     }
     LaunchedEffect(analyzer) { analyzer.minIntervalMs = settings.performance.analysisIntervalMs }
-    LaunchedEffect(analyzer, facesOn, objectsOn, hintsOn, lensFacing, analysisSupported) {
+    // Switching all detection off also ends the Shot Finder, which depends on it.
+    LaunchedEffect(facesOn, objectsOn) {
+        if (shotOn && !facesOn && !objectsOn) {
+            shotOn = false
+            shotStartedDetection = false
+        }
+    }
+    LaunchedEffect(analyzer, facesOn, objectsOn, hintsOn, shotOn, lensFacing, analysisSupported) {
         analyzer.detectFaces = facesOn
         analyzer.detectObjects = objectsOn
         analyzer.mirror = lensFacing == CameraSelector.LENS_FACING_FRONT
-        detection.hintsEnabled = hintsOn
+        // The Shot Finder gives its own instruction, so the Stage 4 hint line is paused while it runs.
+        detection.hintsEnabled = hintsOn && !shotOn
         val active = (facesOn || objectsOn) && analysisSupported
+        detection.shotFinderEnabled = shotOn && active
         controller.setAnalyzer(if (active) analyzer else null)
         if (!active) detection.reset()
     }
@@ -575,6 +610,14 @@ private fun LiveCameraScreen(
                 // Above the gesture layer so its Calibrate / Reset buttons receive taps; the rest passes through.
                 if (levelOn) LevelIndicator(Modifier.fillMaxSize())
 
+                if (shotOn) {
+                    ShotFinderOverlay(
+                        hub = detection,
+                        onStop = { setShotFinder(false) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 if (facesOn || objectsOn) {
                     DetectionChips(
                         hub = detection,
@@ -634,6 +677,8 @@ private fun LiveCameraScreen(
                     onObjects = { objectsOn = it },
                     hintsOn = hintsOn,
                     onHints = { hintsOn = it },
+                    shotOn = shotOn,
+                    onShot = ::setShotFinder,
                     analysisSupported = analysisSupported,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
                 )
@@ -664,6 +709,7 @@ private fun LiveCameraScreen(
             text = when {
                 !cameraReady -> " "
                 !analysisSupported -> "Pinch to zoom · tap to focus"
+                shotOn -> "AI Shot Finder on · follow the guide, then press the shutter"
                 assistOn -> "Composition assist on · tap an outlined subject to track it"
                 else -> "Tap the sparkle button for composition assist"
             },
@@ -742,12 +788,22 @@ private fun GuidesPanel(
     onObjects: (Boolean) -> Unit,
     hintsOn: Boolean,
     onHints: (Boolean) -> Unit,
+    shotOn: Boolean,
+    onShot: (Boolean) -> Unit,
     analysisSupported: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier.fillMaxWidth(), color = Color(0xF01C1A17), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Text("Composition aids", color = FramedWhite, style = MaterialTheme.typography.labelMedium)
+            Text("AI Shot Finder", color = FramedWhite, style = MaterialTheme.typography.labelMedium)
+            SwitchRow("Start AI Shot Finder", shotOn, onShot, enabled = analysisSupported)
+            Text("Suggests a target frame for the main face or object and tells you how to move the phone. " +
+                "You still press the shutter. It uses the detection on this phone and works best with one clear " +
+                "subject; it does not recognise scenes.",
+                color = FramedGrey, style = MaterialTheme.typography.bodySmall)
+
+            Text("Composition aids", color = FramedWhite, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 8.dp))
             SwitchRow("Grid (rule of thirds)", gridOn, onGrid)
             SwitchRow("Level", levelOn, onLevel)
 

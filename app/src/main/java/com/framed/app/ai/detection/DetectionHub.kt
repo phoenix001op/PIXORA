@@ -3,6 +3,8 @@ package com.framed.app.ai.detection
 import com.framed.app.ai.composition.CompositionAdvisor
 import com.framed.app.ai.composition.CompositionHint
 import com.framed.app.ai.composition.HintStabilizer
+import com.framed.app.ai.shotfinder.ShotFinderEngine
+import com.framed.app.ai.shotfinder.ShotState
 import com.framed.app.ai.tracking.SubjectTracker
 import com.framed.app.ai.tracking.TrackState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,8 @@ data class DetectionSnapshot(
     /** True for a short time after a tracked subject was lost, so the UI can say so. */
     val lost: Boolean = false,
     val hint: CompositionHint? = null,
+    /** Shot Finder guidance, or null while the Shot Finder is off. */
+    val shot: ShotState? = null,
 )
 
 /**
@@ -29,11 +33,15 @@ data class DetectionSnapshot(
 class DetectionHub {
     private val tracker = SubjectTracker()
     private val stabilizer = HintStabilizer()
+    private val shotEngine = ShotFinderEngine()
     private val mutableState = MutableStateFlow(DetectionSnapshot())
     val state: StateFlow<DetectionSnapshot> = mutableState.asStateFlow()
 
     /** Composition hints are computed and shown only while this is true. */
     @Volatile var hintsEnabled: Boolean = false
+
+    /** AI Shot Finder guidance is computed only while this is true. It reuses the detections of the same frame. */
+    @Volatile var shotFinderEnabled: Boolean = false
 
     private var latest: List<DetectedSubject> = emptyList()
     private var lostUntilMs = 0L
@@ -60,7 +68,15 @@ class DetectionHub {
             stabilizer.reset()
             null
         }
-        mutableState.value = DetectionSnapshot(subjects, tracked, stale, nowMs < lostUntilMs, hint)
+        val shot = if (shotFinderEnabled) {
+            // Same subject choice as the hints; a missing (stale) subject is never guided on.
+            val subject = if (stale) null else CompositionAdvisor.mainSubject(subjects, tracked)
+            shotEngine.update(subject, nowMs)
+        } else {
+            shotEngine.reset()
+            null
+        }
+        mutableState.value = DetectionSnapshot(subjects, tracked, stale, nowMs < lostUntilMs, hint, shot)
     }
 
     /** Selects the detection under a tap ([x], [y] in frame coordinates). Returns it, or null if none was hit. */
@@ -82,6 +98,7 @@ class DetectionHub {
     fun reset() {
         tracker.clear()
         stabilizer.reset()
+        shotEngine.reset()
         latest = emptyList()
         lostUntilMs = 0L
         mutableState.value = DetectionSnapshot()

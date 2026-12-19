@@ -440,7 +440,19 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 
 ## Stage 11 — AI Shot Finder (Framed-style guided composition)
 
-**Status: Planned. This is a new, independent feature; it has not been implemented or device-tested.** Build it as a new stage without changing or duplicating the existing Stage 4 detection/tracking pipeline.
+**Status: Implemented (Step U), not pushed or built yet. Not device-tested.** Build it as a new stage without changing or duplicating the existing Stage 4 detection/tracking pipeline.
+
+### Step U — What was built (2026-12-19)
+
+- **Reused, not duplicated:** the Stage 4 `SubjectAnalyzer` (the only ImageAnalysis use case and ML Kit detectors), `DetectionHub`, `SubjectTracker` and `CompositionAdvisor.mainSubject`. The hub gained a `shotFinderEnabled` flag and a `shot` field in `DetectionSnapshot`; the engine runs on the same frame's detections. No second detector, analysis stream or tracker.
+- **Pure logic (`ai/shotfinder/ShotFinder.kt`, unit-tested in `ShotFinderTest` and `ShotFinderEngineTest`):**
+  - `ShotFinder.target`: keeps the subject's own shape, moves its centre to a rule-of-thirds line (faces: centre at 38% height for headroom; objects: vertical centre), and changes size only when the box is far outside a comfortable range (face 3 to 25% of the frame, object 6 to 45%). Subjects under 0.4% of the frame get no guidance ("too small").
+  - `ShotFinder.measure`: dx, dy and size difference between the subject box and the target; `score` = 0.7 x position + 0.3 x size (0 to 1). `nextMove`: the single biggest error beyond tolerance (4% of the frame for position, ratio 1.25 for size), else ready. Directions follow Stage 4 (camera moves left when the subject should move right; tilt up when it should sit lower).
+  - `ShotFinderEngine`: left/right third has hysteresis (no flip near the middle); a different instruction must hold 450 ms; guidance is kept 800 ms after the subject disappears; score lightly smoothed. Honest states: no subject, too small, guiding, ready.
+- **UI (`ui/camera/ShotFinderOverlay.kt`, `CameraScreen.kt`):** start with the "Start AI Shot Finder" switch at the top of the Guides panel (off at every app start, never saved). While on: dashed target frame (solid + "Ready" when aligned, so not colour only), centre cross, and a card at the bottom of the preview with the instruction, an alignment bar with a percentage, and a **Stop** button. It is drawn in the same frame coordinates as the detection boxes, so it follows the ratio, lens and mirroring that Stage 4 handles. The shutter is never triggered by the app. The Stage 4 hint line is paused while it runs, so there is only one instruction. Starting it switches Faces and Objects on if they were off, and stopping restores that. If the camera cannot analyse during photos, it explains that and nothing else changes.
+- **Honest limits:** one subject at a time (the tracked one, else the largest face, else the largest object); the object model is coarse and does not name things, so objects are treated by size and position only; no scene, horizon or background understanding; the target is a rule-of-thirds suggestion, not a "best shot".
+- **Verification so far:** none. Written without a compiler; CI has not run. **Not verified:** that it compiles, the unit tests pass, the target frame lines up on screen, the card fits the 1600x720 screen at all ratios, front/rear lens, rotation, guidance stability on a moving subject, battery use.
+- **Device test script:** (1) Guides panel > Start AI Shot Finder; the card appears with "Looking for a subject". (2) Point at a face: a dashed frame appears on a third, the card says which way to move; follow it and the bar rises to Ready (solid frame, tick). (3) Press the shutter yourself; the photo is saved as usual. (4) Try 4:3, 16:9, 1:1, the front camera, landscape; the frame must sit on the same place the detection boxes would. (5) Point at nothing: the message says no subject found. (6) Stop button and the switch both end it; Faces/Objects return to what they were. (7) Zoom, tap-to-focus, manual controls, flash still work with it on.
 
 ### Goal
 

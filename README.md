@@ -83,7 +83,7 @@ navigation/  Destination, FramedRoot
 | 8 | Gallery and export | Done (device tested) |
 | 9 | Settings and performance mode | Built, CI passing; device validation pending |
 | 10 | Testing, fixes, APKs | In progress: combined device test script in NOTES.md; release build and lint not yet checked |
-| 11 | AI Shot Finder: scene-aware shot suggestions and guided composition | Planned |
+| 11 | AI Shot Finder: scene-aware shot suggestions and guided composition | Written (Guides panel > Start AI Shot Finder); not yet built or tested |
 
 ## Privacy
 

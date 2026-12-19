@@ -528,6 +528,12 @@ Record pass/fail per item in the Device test log. Fix failures from a failing un
   - 8 `ProduceStateDoesNotAssignValue` (FilmEditor, FrameEditor, GalleryDialogs, GalleryScreen, PhotoViewer). The code does assign `value` in each, and the gallery and film screens work on the owner's phone, so these look like lint false positives. Not changed; the lint step does not gate CI.
   - Warnings: 51 `GradleDependency` (newer library versions exist), 6 `UnusedResources`, 3 `AndroidGradlePluginVersion`, 1 `OldTargetApi`, 1 `DataExtractionRules`. None looked at yet; dependency upgrades need the owner's approval.
 
+### QA re-check after the owner's fixes (run 50497618364, 2026-12-19)
+- Unit tests: **pass**. Release build (unsigned, shrunk): **succeeds**. Lint errors: **34 down to 8** (the 26 `UnsafeOptInUsageError` are fixed by the class-level `@androidx.annotation.OptIn` on `CameraController`).
+- The remaining 8 `ProduceStateDoesNotAssignValue` errors are **lint false positives**: e.g. `GalleryScreen.kt` assigns `value = PhotoLoaderState(...)` directly and is still flagged. Left as is; not suppressed or baselined. Lint does not gate CI.
+- Still not checked: the 62 warnings (51 newer-dependency notices, 6 unused resources, AGP version, target SDK, data-extraction rules). Dependency upgrades need the owner's approval.
+- Still **not device validated** by the owner on a real camera: Stages 4 to 9 (see the combined device test script above).
+
 ### Open work for this stage
 - Put `qa-checks.yml` on `main`, run it, fix lint errors and any release-only crash (start with ProGuard rules for ML Kit).
 - Release APKs need a signing key (`keystore.properties`, never committed); the owner has not set one, so only the debug APK is published.

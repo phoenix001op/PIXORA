@@ -7,19 +7,31 @@
   <meta name="description" content="PIXORA is an Android photography camera with pro controls and on-device composition tools.">
   <title>PIXORA — See it. Frame it.</title>
   <style>
-    :root{color-scheme:dark;--bg:#090b10;--panel:#121722;--muted:#a5afbd;--line:#283140;--accent:#c5f477;--white:#f5f7fb}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 76% 0%,#26351d 0,transparent 34%),var(--bg);color:var(--white);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    :root{color-scheme:dark;--bg:#090b10;--panel:#121722;--muted:#a5afbd;--line:rgba(255,255,255,.12);--accent:#c5f477;--white:#f5f7fb}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 76% 0%,#26351d 0,transparent 38%),radial-gradient(ellipse at 12% 32%,rgba(197,244,119,.05) 0,transparent 35%),var(--bg);color:var(--white);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
     a{color:inherit;text-decoration:none}.wrap{width:min(1080px,calc(100% - 40px));margin:auto}
-    header{border-bottom:1px solid #ffffff12}.nav{height:76px;display:flex;align-items:center;justify-content:space-between}
-    .brand{display:flex;gap:12px;align-items:center;font-weight:850;letter-spacing:.14em}.logo{width:46px;height:46px;display:block;object-fit:cover;border-radius:14px;box-shadow:0 5px 18px #0007}
-    .links{display:flex;gap:25px;color:var(--muted);font-size:14px}.hero{padding:88px 0 76px;display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+    header{position:sticky;top:0;z-index:40;background:rgba(9,11,16,.68);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.1)}
+    .nav{height:76px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;gap:12px;align-items:center;font-weight:850;letter-spacing:.14em}.logo{width:44px;height:44px;display:block;object-fit:cover;border-radius:13px;box-shadow:0 6px 20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25)}
+    .links{display:flex;gap:8px;color:var(--muted);font-size:14px;align-items:center}
+    .links a{padding:8px 14px;border-radius:999px;transition:background .2s,color .2s}
+    .links a:hover{background:rgba(255,255,255,.08);color:var(--white)}
+    .hero{padding:88px 0 76px;display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
     .eyebrow{color:var(--accent);font-size:12px;font-weight:850;letter-spacing:.2em;text-transform:uppercase}
     h1{font-size:clamp(48px,7vw,78px);line-height:.99;letter-spacing:-.065em;margin:20px 0}h1 span{color:var(--accent)}
-    .lead{color:#b5bfcd;font-size:18px;max-width:540px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:30px 0 18px}
-    .btn{display:inline-flex;align-items:center;justify-content:center;padding:14px 21px;border-radius:12px;font-weight:850;font-size:14px;transition:.2s}.primary{background:var(--accent);color:#10160b}.primary:hover{transform:translateY(-2px);filter:brightness(1.05)}.secondary{border:1px solid #ffffff25;background:#ffffff08}
+    .lead{color:#b5bfcd;font-size:18px;max-width:540px}.actions{display:flex;gap:14px;flex-wrap:wrap;margin:30px 0 18px}
+    .btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 24px;border-radius:999px;font-weight:750;font-size:14px;letter-spacing:-.01em;backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s ease,background .22s ease,border-color .22s ease}
+    .btn::before{content:"";position:absolute;inset:0 12%;height:45%;top:1px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0));pointer-events:none;opacity:.65}
+    .btn:active{transform:scale(.97)}
+    .primary{background:linear-gradient(135deg,rgba(205,248,132,.95),rgba(167,226,74,.82));color:#0d1407;border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 10px 30px rgba(197,244,119,.24),0 3px 10px rgba(0,0,0,.35)}
+    .primary:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 36px rgba(197,244,119,.34),0 6px 14px rgba(0,0,0,.4)}
+    .secondary{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05));color:var(--white);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px rgba(0,0,0,.32)}
+    .secondary::before{opacity:.35}
+    .secondary:hover{transform:translateY(-2px);background:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,.08));border-color:rgba(255,255,255,.36);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 12px 30px rgba(0,0,0,.4)}
     .small{font-size:12px;color:var(--muted)}
-    .device{max-width:355px;margin:auto;border:1px solid #687180;border-radius:34px;padding:11px;background:#171d27;box-shadow:0 35px 90px #0009;transform:rotate(2deg)}
-    .device.screenshot-device{padding:8px}.screenshot-device img{display:block;width:100%;height:auto;border-radius:25px}
+    .device{max-width:355px;margin:auto;border:1px solid rgba(255,255,255,.2);border-radius:36px;padding:11px;background:linear-gradient(165deg,rgba(32,39,52,.9),rgba(18,22,30,.95));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 35px 90px rgba(0,0,0,.65);transform:rotate(2deg);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+    .device:hover{transform:rotate(0deg) translateY(-4px)}
+    .device.screenshot-device{padding:8px}.screenshot-device img{display:block;width:100%;height:auto;border-radius:26px}
     .screen{height:490px;border-radius:25px;overflow:hidden;position:relative;background:linear-gradient(155deg,#7d9b82,#d4c29d 44%,#354c3c 45%,#101d20)}
     .scene{position:absolute;inset:0;background:linear-gradient(180deg,#9db9aa 0%,#d0c3a4 42%,#52694f 43%,#182a28 100%)}
     .sun{position:absolute;top:14%;right:16%;width:48px;height:48px;border-radius:50%;background:#f2e6bd;box-shadow:0 0 55px #fff7}
@@ -30,13 +42,22 @@
     .camfoot{position:absolute;bottom:0;left:0;right:0;padding:22px 18px 25px;background:linear-gradient(transparent,#080d0eef);color:white}
     .dial{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e6e8e5}.shutter{width:62px;height:62px;border:4px solid white;border-radius:50%;margin:18px auto 0;box-shadow:inset 0 0 0 3px #ffffff70}
     .preview-note{text-align:center;font-size:11px;color:#a5afbd;margin:13px 0 0}
-    .section{padding:65px 0;border-top:1px solid #ffffff12}.section h2{font-size:34px;letter-spacing:-.04em;margin:8px 0 12px}.muted{color:var(--muted)}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}.feature{background:linear-gradient(145deg,#151c28,#10151e);border:1px solid var(--line);padding:22px;border-radius:18px}.ico{font-size:22px}.feature h3{margin:12px 0 5px;font-size:17px}.feature p{margin:0;color:var(--muted);font-size:14px}
-    .about{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}.creator-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}.creator-link{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#ffffff08;color:var(--white);font-size:13px;font-weight:700}.creator-link:hover{border-color:var(--accent);color:var(--accent)}.specs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.spec{padding:17px;border:1px solid var(--line);border-radius:14px;background:#ffffff06}.spec b{display:block;font-size:19px}.spec span{color:var(--muted);font-size:12px}
-    .download{padding:35px;border:1px solid #49612f;background:linear-gradient(120deg,#1b2917,#111a15);border-radius:22px;display:flex;align-items:center;justify-content:space-between;gap:20px}
-    footer{padding:30px 0;color:var(--muted);font-size:13px;border-top:1px solid #ffffff12;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-    @media(max-width:760px){.links{gap:12px;font-size:12px}.hero{grid-template-columns:1fr;padding:62px 0;gap:40px}.device{max-width:310px}.screen{height:430px}.grid{grid-template-columns:1fr}.about{grid-template-columns:1fr}.download{align-items:flex-start;flex-direction:column}h1{font-size:56px}}
-    @media(max-width:390px){.links{gap:9px;font-size:11px}.wrap{width:min(100% - 28px,1080px)}}
+    .section{padding:65px 0;border-top:1px solid rgba(255,255,255,.08)}.section h2{font-size:34px;letter-spacing:-.04em;margin:8px 0 12px}.muted{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:28px}
+    .feature{background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.02));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.22);padding:24px;border-radius:22px;transition:transform .22s ease,border-color .22s ease}
+    .feature:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.22)}
+    .ico{font-size:22px}.feature h3{margin:12px 0 5px;font-size:17px}.feature p{margin:0;color:var(--muted);font-size:14px}
+    .about{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}.creator-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+    .creator-link{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.04));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.25);color:var(--white);font-size:13px;font-weight:700;transition:transform .2s ease,border-color .2s ease,background .2s ease}
+    .creator-link:hover{transform:translateY(-1px);border-color:rgba(197,244,119,.55);background:linear-gradient(180deg,rgba(197,244,119,.16),rgba(197,244,119,.06));color:var(--accent)}
+    .specs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .spec{padding:18px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.02));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+    .spec b{display:block;font-size:19px}.spec span{color:var(--muted);font-size:12px}
+    .download{padding:36px;border:1px solid rgba(197,244,119,.28);background:linear-gradient(135deg,rgba(197,244,119,.11),rgba(255,255,255,.03));backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 20px 45px rgba(0,0,0,.35);border-radius:26px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+    .download h2{margin:6px 0 6px;font-size:28px}.download p{margin:0}
+    footer{padding:30px 0;color:var(--muted);font-size:13px;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+    @media(max-width:760px){.links{gap:4px;font-size:12px}.links a{padding:6px 10px}.hero{grid-template-columns:1fr;padding:62px 0;gap:40px}.device{max-width:310px}.screen{height:430px}.grid{grid-template-columns:1fr}.about{grid-template-columns:1fr}.download{align-items:flex-start;flex-direction:column}h1{font-size:56px}}
+    @media(max-width:390px){.links{gap:2px;font-size:11px}.links a{padding:5px 8px}.wrap{width:min(100% - 28px,1080px)}}
     .pal{position:fixed;right:22px;bottom:22px;z-index:50;display:flex;flex-direction:column;align-items:flex-end;gap:14px;opacity:0;visibility:hidden;transform:translateY(20px);transition:.4s ease}
     .pal.on{opacity:1;visibility:visible;transform:none}
     .pal-card{position:relative;width:260px;margin-top:52px;background:#fffaf0;color:#14130f;border:2px solid #14130f;border-radius:20px;box-shadow:5px 6px 0 #000}
@@ -84,6 +105,14 @@
     <div class="specs"><div class="spec"><b>Android 8+</b><span>Minimum version</span></div><div class="spec"><b>Kotlin</b><span>Native Android</span></div><div class="spec"><b>CameraX</b><span>Camera engine</span></div><div class="spec"><b>On-device</b><span>Processing</span></div></div>
   </div></section>
 
+  <section class="section" id="download"><div class="wrap"><div class="download">
+    <div>
+      <div class="eyebrow">Get PIXORA</div>
+      <h2>Ready to shoot?</h2>
+      <p class="muted">Download the latest Android APK from GitHub Releases (Android 8.0+).</p>
+    </div>
+    <a class="btn primary" href="https://github.com/phoenix001op/PIXORA/releases/download/latest/PIXORA.apk">↓ Download APK</a>
+  </div></div></section>
 </main>
 <footer class="wrap"><span>© <span id="year"></span> PIXORA · Created by Lavish Chauhan</span></footer>
 <script>document.getElementById('year').textContent=new Date().getFullYear()</script>

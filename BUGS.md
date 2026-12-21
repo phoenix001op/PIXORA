@@ -13,7 +13,7 @@ One file for every bug: open ones, fixed ones, things that look like bugs but ar
 
 ## Open bugs from source review (2026-12-21)
 
-All 10 bugs from the 2026-12-21 source review have been fixed (see "Fixed bugs" below).
+All 10 bugs from the 2026-12-21 source review are fixed in code (see "Fixed bugs" below). Phone re-test still pending.
 
 ### Build and release notes (not app bugs)
 - Debug APK: `com.framed.app.debug`, versionCode 1, 0.1.0-debug; min SDK 26, target and compile SDK 35; debug-signed; zipalign OK; 4 ABIs bundled (arm64-v8a, armeabi-v7a, x86, x86_64); about 100 MB with 16 DEX files and `debuggable=true`. `PreviewActivity` is exported, which is normal for a debug build. INTERNET and ACCESS_NETWORK_STATE come from ML Kit.
@@ -26,6 +26,19 @@ All 10 bugs from the 2026-12-21 source review have been fixed (see "Fixed bugs" 
 - **Zoom pan limit in `ZoomableImage.kt`** was reported as passing `bitmap.width` and `bitmap.height` unswapped for `maxY`. Checked: the current code already passes `(height, width, bitmap.height, bitmap.width)` for Y, which matches `ZoomMath.maxPan(container, containerOther, image, other, scale)`. Do not change it.
 
 ## Fixed bugs (newest first)
+
+### Source review fixes (2026-12-21) — CI green (run 50841297401), not tested on a phone
+- **Delete after MediaStore consent crash:** `PhotoViewer.kt` now wraps the delete in try/catch and shows "Could not delete this photo."
+- **Editor could not save on Android 8 and 9:** `EditorScreen.kt` now asks for `WRITE_EXTERNAL_STORAGE` on API 26 to 28 before saving, then saves; a refusal shows a message.
+- **Camera marked required:** manifest now also declares `android.hardware.camera` with `required="false"`.
+- **Race when leaving the camera screen:** `SubjectAnalyzer.kt` guards the detectors with a lock; after `close()` no new detector is created, and results are dropped.
+- **Shot Finder left detection on in saved settings:** `CameraScreen.kt` saves faces and objects as off while Shot Finder is the one that turned them on.
+- **Endless "Loading...":** `FrameEditor.kt` and `FilmEditor.kt` show "Could not load this photo." when decoding fails.
+- **Frame choice lost on rotation:** `PhotoViewer.kt` keeps the pending frame, stamp corner, format and colour with `rememberSaveable`.
+- **Bitmaps not recycled:** intermediate bitmaps are recycled in `EditorScreen.kt` (`applyGeometry`, `renderEdited`, preview) and `FilmEditor.kt` (thumbnail source). `PhotoLoader.kt` and recycling the source on re-pick were not changed.
+- **Level Calibrate snap-back:** `CompositionOverlays.kt` keeps the smoothed value as state and sets it to 0 on Calibrate (and clears it on Reset).
+- **Crop buttons crowded on 360 dp:** `EditorScreen.kt` uses 4 dp side padding and one-line text.
+- **Check on a phone:** Android 8/9 editor save, delete after consent, rotating during the permission prompt, Calibrate, crop buttons on a 360 dp screen, Shot Finder then reopening the app.
 
 ### Step T — cloud-device recordings (2026-12-18)
 - **Bug fixed 1 — raw CameraX error toast:** dragging the exposure dial showed a red toast "Cancelled by another setExposureCompensationIndex()". CameraX cancels the older exposure future when a newer value arrives and reports `CameraControl.OperationCanceledException` wrapped in an `ExecutionException`. `setExposure` only ignored `CancellationException`, so the message reached the user. New `data/camera/SupersededRequest.kt` (`isSupersededRequest`, walks the cause chain); `setExposure`, `setZoom` and the existing focus/manual handlers now all use it. Unit test: `SupersededRequestTest`.

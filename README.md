@@ -25,7 +25,7 @@ If the new APK will not install over an older one, uninstall the old app first. 
 | Settings screen and performance mode (Stage 9) | Built, CI passing; **not yet tested on a phone** |
 | AI Shot Finder (Stage 11): scene analysis, framing recommendations and live alignment guidance | Planned |
 
-CI runs the unit tests and builds the APK. It cannot test camera or screen behaviour. See [NOTES.md](NOTES.md) for the development log, device test steps and next work.
+CI runs the unit tests and builds the APK. It cannot test camera or screen behaviour. See [NOTES.md](NOTES.md) for the development log, device test steps and next work, and [BUGS.md](BUGS.md) for bugs and known limits.
 
 ## Requirements
 

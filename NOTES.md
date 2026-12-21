@@ -13,25 +13,20 @@ This is the project handoff for the next development session. Read it before cha
 - Stage 6 editor is merged to `main` (Steps P and Q); CI passes, device behaviour unverified.
 - Camera now uses CameraX for live preview, front/back lens selection, still capture, and MediaStore gallery saving. Gallery and export are built (Step L, not device tested). Settings is built (Step S). ML Kit adds internet permission and sends diagnostics to Google (see README, Privacy).
 - `PendingStagePane.kt` is temporary. Remove it only after all screens using it have been implemented.
-- `CLAUDE_NOTES.md` is an older file and may contain stale status. This file is the current handoff.
+- Bugs, known limits and lint results are in [BUGS.md](BUGS.md). This file is the single handoff and development log.
 
 ## Development log (newest first — add an entry after every step)
 
 ### Step T — fixes from two cloud-device test recordings (2026-12-18)
 - **What was tested:** the owner recorded two BrowserStack real-device sessions of the debug APK: a Samsung Galaxy S23 (SM-S911B, Android 13) and a Xiaomi-style phone. Both cover permissions, camera, guides/assist, capture, Gallery viewer, Film looks (Save copy), Frame, Edit tab and Settings.
 - **What worked on screen:** permission flow (camera, then photos), capture with the "Photo saved" toast, Settings, Film looks Save copy, Gallery grid, tab navigation, delete with confirmation. No FATAL EXCEPTION / AndroidRuntime / ANR line in the Logcat panel (read by OCR at 3 frames per second, filter Warn and above, so a very short line could be missed).
-- **Bug fixed 1 — raw CameraX error toast:** dragging the exposure dial showed a red toast "Cancelled by another setExposureCompensationIndex()". CameraX cancels the older exposure future when a newer value arrives and reports `CameraControl.OperationCanceledException` wrapped in an `ExecutionException`. `setExposure` only ignored `CancellationException`, so the message reached the user. New `data/camera/SupersededRequest.kt` (`isSupersededRequest`, walks the cause chain); `setExposure`, `setZoom` and the existing focus/manual handlers now all use it. Unit test: `SupersededRequestTest`.
-- **Bug fixed 2 — viewer action row did not fit narrow screens:** Share / Film / Frame / Export / Details / Delete used fixed-width buttons, so "Delete" wrapped to "Dele / te" on the Xiaomi-style phone and was pushed off the edge on the 360 dp Samsung. The six actions now share the width equally (`ViewerAction`, weight 1, one line, small padding) in `PhotoViewer.kt`.
-- **Not bugs (checked, do not "fix"):** (a) the Gallery showing "No photos yet" in the Xiaomi recording was correct: the tester had just deleted the only photo through the viewer's Delete button. (b) The Film "Vivid Slide" toast after Cine Teal was highlighted: `onSave` uses the `selected` state, the recording only caught a frame mid-tap.
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - **Test-environment limits (not app bugs):** cloud phones have no real camera feed, so the viewfinder and every saved photo are black. Face/object detection, composition hints, how the film looks and frames look, and focus cannot be judged from these recordings. Faded 90s showed a slight green tint on black, so the look pipeline is at least running. Test those on a real phone.
-- **Log lines judged harmless (system or library noise):** Samsung `IS_ALGO` gyro timestamps, `minksocket`, `HWDeviceDRM`, ArcSoft/`faceservice`, `avc: denied` from system processes, BrowserStack services, ML Kit / MediaPipe warnings ("No input video header found", "Requested image format ... Overriding", "Failed to get app version for libraryName"), CameraX "ignore the torch status update" / "Camera 4 is not available" / "ScreenFlashWrapper ... none pending" / "Pipeline is reset". One to watch: `W/System: A resource failed to call end.` appeared once (a CloseGuard warning that something may not have been closed).
 - **Verification:** Gradle cannot run in the cloud sandbox (Gradle, Google Maven and Maven Central hosts are blocked), so GitHub Actions `Build PIXORA APK` (`testDebugUnitTest assembleDebug`) is the build check; CI run **50255580003** (commit 5c10be8) passed: unit tests including `SupersededRequestTest`, and `assembleDebug`. **Not verified on a phone:** that the red toast is gone while dragging the EV dial, and how the viewer action row looks on a 360 dp and a narrower screen. The owner should re-test both with the new APK.
 
 ### Step Q — Stage 6 review and fixes (merged to main)
 - Reviewed the `stage6-photo-editor` branch (Step P). CI on the branch passed (run 50061579874).
-- **Bug fixed:** the preview showed only brightness/contrast/saturation; crop, rotate and flip were invisible until saved. The preview now renders those on a reduced copy (max 1280 px), so it matches the saved copy.
-- **Bug fixed:** the picker decoded with `BitmapFactory`, which ignores EXIF orientation (camera photos could open sideways and save wrong) and had no size limit. It now uses `PhotoLoader.decode` (upright, long side max 4096).
-- **Known, not fixed:** every slider drag step is an undo step (30 max); the editor picks via the system picker, not the gallery; no EXIF copied; no unit tests for the editor maths (it lives in the composable file).
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - **Verification:** CI only (compile + existing tests). **Not verified on a phone.** Stage 6 stays "implemented, device validation pending".
 
 ### Step P — Stage 6: non-destructive photo editor (initial implementation)
@@ -83,11 +78,7 @@ Each entry: what changed, how it was verified, what is still unverified. CI = Gi
 
 ### Step K — Stage 4 code review fixes (no device)
 Found by reading the code against the Stage 4 checklist:
-- Focus ring was offset by half the frame (positioned from the frame centre, not its top-left).
-- Level Calibrate / Reset could not be tapped (drawn under the gesture layer).
-- Tap-to-track sent two focus requests; the cancelled one could show as a focus failure. A superseded request is now ignored, the tap itself sets the held region, and a tap elsewhere pauses following for 3 s.
-- A subject filling the frame top to bottom said "Tilt up" instead of "Try a wider composition."
-- Grid / Level / Faces / Objects / Hints switches were reset by rotating the phone; now saved across rotation.
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - **Verification:** CI (unit tests + APK). **Not verified on device.**
 
 ### Website: kitty support bubble
@@ -145,35 +136,34 @@ Found by reading the code against the Stage 4 checklist:
 - Owner independently fixed level calibration (commits 3219053, 042c7ce); not modified by me.
 
 ### Step D — Manual mode started far too dark (user screenshot)
-- **Finding:** a user screenshot after Step C showed no error: the camera was running and the scene was faintly visible, but extremely dark right after enabling Manual. Cause: manual mode seeded fixed values (ISO 100, 10 ms) which are far too dark indoors, so it looked like a black screen. (The earlier black screen *with an error* was the old rebind design; see Step C.)
-- **Fix:** `CameraController` now records the automatic ISO / exposure time / focus distance from live capture results (`Camera2Interop.Extender` session capture callback on `Preview`) and `autoSnapshot()` exposes them. Enabling Manual seeds the sliders from that snapshot (fallback ISO 400, 1/30 s), so the picture keeps the same brightness when you switch to Manual. Sliders then adjust from there.
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - **Not verified on device.** If Manual still looks wrong, check the sliders' ISO/shutter against the EXIF line shown after a photo.
 
 ### Step C — Normal-camera layout, pinch zoom, Advanced button, manual-mode black screen
 - **Layout:** `CameraScreen.kt` rewritten. Compact top bar (`PIXORA`, ratio pill that cycles 4:3 / 16:9 / 1:1, flash when supported, switch-camera, then the **Advanced (tune) button on the far right, next to switch-camera**). The preview takes all remaining space with the exact-ratio frame inside it; the only thing at the bottom is the shutter. Zoom, exposure and manual controls live in an overlay panel opened by the Advanced button, so the bottom stays clear. Status/focus messages are short-lived toasts floating over the preview (no layout jumping).
 - **Pinch to zoom:** a transparent gesture layer over the preview uses `detectTransformGestures` (zoom clamped to the active camera's min/max) and a second `pointerInput` for tap-to-focus. A zoom pill (e.g. `2.3×`) shows while zoomed. The Advanced panel zoom slider stays in sync.
-- **Manual-mode black screen (reported by the user; exact error text was not available, so the cause is inferred, not reproduced):** the old design rebound the whole camera every time Manual was toggled or Apply was pressed, with Camera2 interop options baked into the `Preview`/`ImageCapture` builders. That rebind is the most likely source of the failed bind and black preview. Manual settings are now applied at runtime by `CameraController.setManual()` via `Camera2CameraControl.setCaptureRequestOptions(...)`, so toggling or dragging a slider never rebinds or restarts the preview, and values apply live (no Apply button). `DisposableEffect` now only rebinds on lens, ratio or orientation changes.
-- If a black screen with an error still appears, the error message text is shown in the preview area: record it here and in the device test log.
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - **Not verified:** pinch feel, panel layout on small/tall screens, whether `Camera2CameraControl` options reach the still-capture request on each device (use the EXIF readback), whether the black screen is actually gone. All need a physical device.
 
 ### Step B — Stage 3 correctness fixes (review of the user-written Stage 3)
-- **Tap-to-focus** always showed "Focus updated" even when focus failed. Now `CameraController.focus` checks `CameraInfo.isFocusMeteringSupported`, reports `FocusMeteringResult.isFocusSuccessful`, and the screen draws a ring at the tap point (amber while focusing, green on lock, red on failure) plus a message. While manual focus is active (autofocus off) taps are ignored with an explanation instead of pretending to focus.
-- **Manual capability gating tightened:** manual exposure now also requires `CONTROL_AE_MODE_OFF` in `CONTROL_AE_AVAILABLE_MODES`; manual focus requires `CONTROL_AF_MODE_OFF` in `CONTROL_AF_AVAILABLE_MODES` plus a positive `LENS_INFO_MINIMUM_FOCUS_DISTANCE`. Otherwise the control is hidden and the camera stays automatic.
-- **Shutter slider** was linear up to the sensor maximum (can be 30 s, unusable). It is now logarithmic, capped at 250 ms (`MAX_MANUAL_SHUTTER_NS`), and shown as `1/x s`.
-- **Flash vs manual exposure:** flash cannot fire with AE off, so the capture use case is forced to flash OFF whenever manual mode is enabled (previously a stale Auto/On flash mode was reapplied).
-- **Manual values are verified on real output:** in manual mode, after saving, the JPEG's EXIF ISO and exposure time are read back and appended to the "Photo saved" message (`file EXIF ISO … · 1/… s`). If the numbers do not match the sliders on a device, manual exposure is NOT applying to still capture on that device — record this in the device test log.
-- **Lenses:** `bind` reports which lenses exist (`onLenses`). The switch-camera button is hidden unless both exist; if the requested lens is missing but the other exists the screen switches to it. Devices with no camera at all get "This device does not have a camera." (`FEATURE_CAMERA_ANY` check).
-- Status colour no longer compares full strings (`startsWith` on the saved message).
-- EXIF reading uses `androidx.exifinterface` (alias already in `libs.versions.toml`, now an `implementation` dependency); the framework `android.media.ExifInterface` lacks `TAG_PHOTOGRAPHIC_SENSITIVITY`. First CI attempt (run 48497354394) failed on exactly that; the new annotation step surfaced the error.
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - **Not verified:** everything above is compile-checked only (see CI entry below). Needs a physical device.
 
 ### Step A — Aspect ratio fix + CI error annotations
-- **Bug found:** preview box was a fixed 160–260dp-tall landscape rectangle whatever ratio was chosen, and the photo was cropped separately with `ImageCapture.setCropAspectRatio(Rational(4,3))` (landscape-oriented ratio on a portrait phone). Preview and saved photo could not match.
-- **Fix:** new `data/camera/CameraAspect.kt` (4:3, 16:9, 1:1; labels follow phone convention, so portrait 4:3 is 3 wide x 4 tall). `CameraController.bind` now builds one CameraX `ViewPort` (orientation-aware ratio, `FILL_CENTER`) shared by `Preview` and `ImageCapture` through a `UseCaseGroup`, and requests the matching sensor stream (16:9 stream for 16:9, 4:3 stream for 4:3 and 1:1). `setCropAspectRatio` was removed.
+- Bug fixes and not-bugs for this step moved to [BUGS.md](BUGS.md).
 - `CameraScreen` preview frame uses `Modifier.aspectRatio(aspect.widthOverHeight(portrait))`, so the on-screen frame equals the saved crop. The outer vertical scroll was removed (a weighted preview needs bounded height); controls now scroll inside a bounded 200dp panel so preview and shutter always stay visible. Orientation changes rebind with the new ratio.
 - CI workflow now tees the Gradle log and, on failure, publishes compile errors as a check-run annotation (readable with `curl https://api.github.com/repos/phoenix001op/PIXORA/check-runs/<id>/annotations`). No local Gradle/Android SDK is available in the cloud sandbox, so CI is the only compile check there.
 - CI result: run 48496946945 (commit 2676c00) passed `assembleDebug`.
 - **Not verified:** physical-device framing match (preview vs saved JPEG) for each ratio on rear and front cameras.
+
+## Project conventions
+
+- Preserve PIXORA branding and application ID `com.framed.app` (Kotlin names such as `FramedApp` are historical).
+- Pure logic goes in `ai/` or `image/` with JUnit tests (`app/src/test`); CI runs them. Android/ML Kit code stays thin.
+- No local Gradle/Android SDK in the cloud sandbox (Google Maven is blocked). CI is the compile check; read failures with `gh api repos/phoenix001op/PIXORA/check-runs/<job id>/annotations`. `gh` works in the sandbox.
+- Never show fake controls or claim a capability the device or model lacks (see "Stage 4 known limits" in BUGS.md).
+- Commit short messages to `main`, `git fetch --depth=50 origin main` before pushing, never force-push (the owner has rewritten history once; always re-fetch and read NOTES.md first).
+- Keep README.md, NOTES.md and BUGS.md accurate; do not mark a stage complete until its checklist passes on a device.
 
 ## Implementation rules
 
@@ -386,13 +376,9 @@ Install the latest debug APK from the GitHub Actions run (artifact `PIXORA-debug
 
 Record the result (pass/fail per item, phone model, Android version) in the Device test log below and tick the checklist items. Report offsets or mirroring exactly (e.g. "front camera, portrait, box is vertically flipped") so the fix can start from a failing unit test in `FrameGeometryTest`.
 
-### Stage 4 known limits (state these honestly in any UI or docs)
+### Stage 4 known limits
 
-- The base ML Kit object detector outlines a few prominent objects and does not name them; it is not a person/pet/vehicle recogniser. People are found through the face detector only (no body detection).
-- "Tracking" follows a box on screen and re-aims CameraX focus/metering at it. It is not hardware subject-lock autofocus.
-- Horizon help is the accelerometer level. There is no image-based horizon detection.
-- Hint thresholds are heuristics (see Step F). They are tuned by reasoning, not by data; expect to adjust them after device testing.
-- Toggles are in memory; Settings (Stage 9) will persist them and add the performance-mode interval for `SubjectAnalyzer.minIntervalMs`.
+Moved to [BUGS.md](BUGS.md#known-limits).
 
 ---
 
@@ -433,8 +419,7 @@ Record the result (pass/fail per item, phone model, Android version) in the Devi
 - [x] After a reinstall, "Allow access" brings back older photos.
 
 ### Known limits
-- A full-size export of a very large photo can run out of memory; the app says so and suggests a smaller size.
-- Only photos named `PIXORA_*` or stored in `Pictures/PIXORA` are listed.
+See [BUGS.md](BUGS.md#known-limits) for known limits.
 
 ---
 
@@ -533,23 +518,10 @@ Install the latest APK, then:
 
 Record pass/fail per item in the Device test log. Fix failures from a failing unit test where the logic is pure.
 
-### QA workflow result (run 50248885675, 2026-12-18)
-- `qa-checks.yml` is on `main` and was run. **Unit tests pass. The release build (unsigned, code shrinking on) succeeds**, so R8 did not break ML Kit / CameraX at build time; whether the release APK *runs* is untested (it is unsigned, so it cannot be installed).
-- **Lint (debug): 34 errors, 62 warnings.**
-  - 26 `UnsafeOptInUsageError` in `CameraController.kt` (Camera2 interop used without lint's `androidx.annotation.OptIn` marker). Fixed with a class-level `@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)`; re-run to confirm.
-  - 8 `ProduceStateDoesNotAssignValue` (FilmEditor, FrameEditor, GalleryDialogs, GalleryScreen, PhotoViewer). The code does assign `value` in each, and the gallery and film screens work on the owner's phone, so these look like lint false positives. Not changed; the lint step does not gate CI.
-  - Warnings: 51 `GradleDependency` (newer library versions exist), 6 `UnusedResources`, 3 `AndroidGradlePluginVersion`, 1 `OldTargetApi`, 1 `DataExtractionRules`. None looked at yet; dependency upgrades need the owner's approval.
-
-### QA re-check after the owner's fixes (run 50497618364, 2026-12-19)
-- Unit tests: **pass**. Release build (unsigned, shrunk): **succeeds**. Lint errors: **34 down to 8** (the 26 `UnsafeOptInUsageError` are fixed by the class-level `@androidx.annotation.OptIn` on `CameraController`).
-- The remaining 8 `ProduceStateDoesNotAssignValue` errors are **lint false positives**: e.g. `GalleryScreen.kt` assigns `value = PhotoLoaderState(...)` directly and is still flagged. Left as is; not suppressed or baselined. Lint does not gate CI.
-- Still not checked: the 62 warnings (51 newer-dependency notices, 6 unused resources, AGP version, target SDK, data-extraction rules). Dependency upgrades need the owner's approval.
-- Still **not device validated** by the owner on a real camera: Stages 4 to 9 (see the combined device test script above).
+QA and lint results moved to [BUGS.md](BUGS.md#qa-and-lint-results).
 
 ### Open work for this stage
-- Put `qa-checks.yml` on `main`, run it, fix lint errors and any release-only crash (start with ProGuard rules for ML Kit).
-- Release APKs need a signing key (`keystore.properties`, never committed); the owner has not set one, so only the debug APK is published.
-- Unit tests for the Stage 6 editor maths are still missing.
+- Open QA work (lint, release build, signing key, missing editor tests) is tracked in [BUGS.md](BUGS.md).
 
 ---
 

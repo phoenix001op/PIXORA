@@ -11,6 +11,34 @@ One file for every bug: open ones, fixed ones, things that look like bugs but ar
 - Lint: 8 `ProduceStateDoesNotAssignValue` errors remain and look like false positives (see "QA and lint" below). Lint does not gate CI.
 - Unit tests for the Stage 6 editor maths are still missing.
 
+## Open bugs from source review (2026-12-21)
+
+Reported from a review of the source and the debug APK. "Checked" means I confirmed it in the current code; "Reported" means it is not yet checked line by line. None are fixed yet.
+
+### High priority
+- **Delete after MediaStore consent can crash the app** (`PhotoViewer.kt`, `consentLauncher`). Checked: `repository.delete(photo)` runs without try/catch (the normal `delete()` below it has one), so a `SecurityException` or I/O error crashes.
+- **Editor cannot save on Android 8 and 9** (`EditorScreen.kt`, `saveCopy`). Checked: it writes to MediaStore with no `WRITE_EXTERNAL_STORAGE` check or request on API 26 to 28 (Camera and PhotoViewer do check). The permission is declared in the manifest.
+- **Camera marked required by the manifest** (`AndroidManifest.xml`). Checked: only `android.hardware.camera.any` is declared `required="false"`, and the `CAMERA` permission still implies a required `android.hardware.camera`. Fix: also add `<uses-feature android:name="android.hardware.camera" android:required="false" />`.
+- **Race when leaving the camera screen** (`SubjectAnalyzer.kt`). Checked: `closed` is `@Volatile`, but `faceDetector` and `objectDetector` are not guarded, and `close()` (main thread) can close and null them while `analyze()` is inside `Tasks.await(...)` on the analysis executor, or a detector can be created just after `close()`.
+
+### Medium / UX
+- **AI Shot Finder leaves detection switched on in saved settings** (`CameraScreen.kt`, around line 258). Checked: starting it sets `facesOn` and `objectsOn` to true, and the settings effect then persists them; the next launch has Shot Finder off but detection still on. Reported effect, not run.
+- **Endless "Loading..." if a photo fails to decode** (`FrameEditor.kt`, `FilmEditor.kt`). Reported: when `PhotoLoader.decode` returns null there is no error state.
+- **Frame choice lost on rotation during the Android 8/9 permission prompt** (`PhotoViewer.kt`, line 92). Checked: `pendingFrame` uses `remember`, the other pending values use `rememberSaveable`.
+- **Bitmaps not recycled, higher out-of-memory risk** (`EditorScreen.kt` on re-pick and in `applyGeometry` / `renderEdited`, `FilmEditor.kt`, `PhotoLoader.kt`). Reported.
+- **Level "Calibrate" snaps back briefly** (`CompositionOverlays.kt`, line 152). Checked: Calibrate sets `roll = 0f` but does not reset `smoothed`, so the line drifts back toward the old value for a few frames.
+- **Crop buttons crowded on 360 dp screens** (`EditorScreen.kt`). Reported: the four buttons (Original, 1:1, 4:3, 16:9) share the width with the default 24 dp padding, so "Original" and "16:9" can wrap or clip.
+
+### Build and release notes (not app bugs)
+- Debug APK: `com.framed.app.debug`, versionCode 1, 0.1.0-debug; min SDK 26, target and compile SDK 35; debug-signed; zipalign OK; 4 ABIs bundled (arm64-v8a, armeabi-v7a, x86, x86_64); about 100 MB with 16 DEX files and `debuggable=true`. `PreviewActivity` is exported, which is normal for a debug build. INTERNET and ACCESS_NETWORK_STATE come from ML Kit.
+- A signed release build (R8 on, ABI splits or arm64-v8a only) would shrink the APK a lot and may help the 5 to 7 s cold start.
+- Lint warnings seen: 51 `GradleDependency`, 6 `UnusedResources` (`ic_launcher_round`, `camera_title`, `camera_rear_lens`, `camera_front_lens`, `pending_stage_title`, `pending_stage_body`), 3 `AndroidGradlePluginVersion`, 1 `DataExtractionRules` (`allowBackup="false"` is deprecated on Android 12+), 1 `OldTargetApi`.
+- Lint errors still show 8 `ProduceStateDoesNotAssignValue` false positives at `FilmEditor.kt` (77, 88, 101), `FrameEditor.kt` (78, 89), `GalleryDialogs.kt`, `GalleryScreen.kt` and `PhotoViewer.kt`. A newer Compose BOM, a suppression or a lint baseline would clear them.
+- CI publish run 50501235609 failed once with "Multiple artifacts named github-pages were unexpectedly found" and passed on a manual re-run (transient).
+
+### Reported but not a bug
+- **Zoom pan limit in `ZoomableImage.kt`** was reported as passing `bitmap.width` and `bitmap.height` unswapped for `maxY`. Checked: the current code already passes `(height, width, bitmap.height, bitmap.width)` for Y, which matches `ZoomMath.maxPan(container, containerOther, image, other, scale)`. Do not change it.
+
 ## Fixed bugs (newest first)
 
 ### Step T — cloud-device recordings (2026-12-18)

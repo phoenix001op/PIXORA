@@ -88,12 +88,12 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
     }
     var rawRoll by remember { mutableStateOf<Float?>(null) }
     var roll by remember { mutableStateOf<Float?>(null) }
+    var smoothed by remember { mutableStateOf<Float?>(null) }
     var calibrationOffset by remember { mutableStateOf(0f) }
     val available = sensorManager != null && gravitySensor != null
 
     if (available) {
         DisposableEffect(sensorManager, gravitySensor) {
-            var smoothed: Float? = null
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
                     val ax = event.values[0]
@@ -149,6 +149,7 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
                 onClick = {
                     rawRoll?.let {
                         calibrationOffset = it
+                        smoothed = 0f
                         roll = 0f
                     }
                 },
@@ -157,6 +158,7 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
             TextButton(
                 onClick = {
                     calibrationOffset = 0f
+                    smoothed = null
                     roll = null
                 },
                 enabled = available,

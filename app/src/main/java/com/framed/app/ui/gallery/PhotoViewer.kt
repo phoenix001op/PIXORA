@@ -53,6 +53,9 @@ import com.framed.app.data.gallery.PhotoLoader
 import com.framed.app.data.gallery.PhotoRepository
 import com.framed.app.image.frames.DateStamp
 import com.framed.app.image.frames.FrameStyles
+import com.framed.app.image.frames.StampColour
+import com.framed.app.image.frames.StampCorner
+import com.framed.app.image.frames.StampFormat
 import com.framed.app.image.processing.FilmLooks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -89,7 +92,11 @@ internal fun PhotoViewer(
     var filmOpen by rememberSaveable { mutableStateOf(false) }
     var pendingLook by rememberSaveable { mutableStateOf(0) }
     var frameOpen by rememberSaveable { mutableStateOf(false) }
-    var pendingFrame by remember { mutableStateOf<Pair<Int, DateStamp?>?>(null) }
+    var pendingFrameIndex by rememberSaveable { mutableStateOf(-1) }
+    var pendingStampTakenMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingStampCorner by rememberSaveable { mutableStateOf(StampCorner.BOTTOM_RIGHT) }
+    var pendingStampFormat by rememberSaveable { mutableStateOf(StampFormat.LONG) }
+    var pendingStampColour by rememberSaveable { mutableStateOf(StampColour.AMBER) }
     var pendingStrength by rememberSaveable { mutableStateOf(1f) }
 
     BackHandler(onBack = onClose)
@@ -116,8 +123,12 @@ internal fun PhotoViewer(
         val photo = photos.firstOrNull { it.id == id }
         if (retryAfterConsent && photo != null) {
             scope.launch {
-                val outcome = withContext(Dispatchers.IO) { repository.delete(photo) }
-                if (outcome == DeleteResult.Done) removed(id) else message = "Could not delete this photo."
+                try {
+                    val outcome = withContext(Dispatchers.IO) { repository.delete(photo) }
+                    if (outcome == DeleteResult.Done) removed(id) else message = "Could not delete this photo."
+                } catch (_: Exception) {
+                    message = "Could not delete this photo."
+                }
             }
         } else {
             removed(id)
@@ -225,9 +236,14 @@ internal fun PhotoViewer(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         val photo = photos.firstOrNull { it.id == pendingId }
-        val request = pendingFrame
-        if (granted && photo != null && request != null) frame(photo, request.first, request.second)
-        else if (!granted) message = "Storage permission is needed to save copies."
+        if (granted && photo != null && pendingFrameIndex >= 0) {
+            val stamp = pendingStampTakenMs?.let {
+                DateStamp(it, pendingStampCorner, pendingStampFormat, pendingStampColour)
+            }
+            frame(photo, pendingFrameIndex, stamp)
+        } else if (!granted) {
+            message = "Storage permission is needed to save copies."
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -322,7 +338,13 @@ internal fun PhotoViewer(
                 onSave = { styleIndex, stamp ->
                     if (needsStoragePermission(context)) {
                         pendingId = current.id
-                        pendingFrame = styleIndex to stamp
+                        pendingFrameIndex = styleIndex
+                        pendingStampTakenMs = stamp?.dateMs
+                        if (stamp != null) {
+                            pendingStampCorner = stamp.corner
+                            pendingStampFormat = stamp.format
+                            pendingStampColour = stamp.colour
+                        }
                         framePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                     } else {
                         frame(current, styleIndex, stamp)

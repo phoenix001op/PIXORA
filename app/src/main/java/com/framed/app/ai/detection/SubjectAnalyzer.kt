@@ -40,6 +40,7 @@ class SubjectAnalyzer(
 
     @Volatile var minIntervalMs: Long = 120L
 
+    private val detectorLock = Any()
     @Volatile private var closed = false
     private var faceDetector: FaceDetector? = null
     private var objectDetector: ObjectDetector? = null
@@ -70,21 +71,25 @@ class SubjectAnalyzer(
             val mirrored = mirror
             val found = ArrayList<DetectedSubject>()
             if (wantFaces) {
-                for (face in Tasks.await(faces().process(input))) {
+                val detector = faces() ?: return
+                for (face in Tasks.await(detector.process(input))) {
                     geometry.toFrame(face.boundingBox.toPixelRect(), mirrored)?.let {
                         found += DetectedSubject(SubjectKind.FACE, face.trackingId, it)
                     }
                 }
             }
             if (wantObjects) {
-                for (obj in Tasks.await(objects().process(input))) {
+                val detector = objects() ?: return
+                for (obj in Tasks.await(detector.process(input))) {
                     geometry.toFrame(obj.boundingBox.toPixelRect(), mirrored)?.let {
                         found += DetectedSubject(SubjectKind.OBJECT, obj.trackingId, it)
                     }
                 }
             }
-            consecutiveFailures = 0
-            onResult(found, now)
+            if (!closed) {
+                consecutiveFailures = 0
+                onResult(found, now)
+            }
         } catch (e: Exception) {
             if (!closed && ++consecutiveFailures == FAILURES_BEFORE_REPORT) {
                 onError(e.localizedMessage ?: "Detection stopped working on this device.")
@@ -96,29 +101,37 @@ class SubjectAnalyzer(
 
     /** Releases the ML Kit detectors. Call once when the camera screen is left. */
     fun close() {
-        closed = true
-        faceDetector?.close()
-        objectDetector?.close()
-        faceDetector = null
-        objectDetector = null
+        synchronized(detectorLock) {
+            closed = true
+            faceDetector?.close()
+            objectDetector?.close()
+            faceDetector = null
+            objectDetector = null
+        }
     }
 
-    private fun faces(): FaceDetector = faceDetector ?: FaceDetection.getClient(
-        FaceDetectorOptions.Builder()
-            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-            .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
-            .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
-            .setMinFaceSize(0.08f)
-            .enableTracking()
-            .build(),
-    ).also { faceDetector = it }
+    private fun faces(): FaceDetector? = synchronized(detectorLock) {
+        if (closed) return null
+        faceDetector ?: FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
+                .setMinFaceSize(0.08f)
+                .enableTracking()
+                .build(),
+        ).also { faceDetector = it }
+    }
 
-    private fun objects(): ObjectDetector = objectDetector ?: ObjectDetection.getClient(
-        ObjectDetectorOptions.Builder()
-            .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
-            .enableMultipleObjects()
-            .build(),
-    ).also { objectDetector = it }
+    private fun objects(): ObjectDetector? = synchronized(detectorLock) {
+        if (closed) return null
+        objectDetector ?: ObjectDetection.getClient(
+            ObjectDetectorOptions.Builder()
+                .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
+                .enableMultipleObjects()
+                .build(),
+        ).also { objectDetector = it }
+    }
 
     private fun Rect.toPixelRect() = PixelRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
 

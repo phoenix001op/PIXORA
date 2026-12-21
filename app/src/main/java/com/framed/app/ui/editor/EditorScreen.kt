@@ -1,6 +1,8 @@
 package com.framed.app.ui.editor
 
+import android.Manifest
 import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
@@ -16,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +54,7 @@ import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.framed.app.data.gallery.PhotoLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,7 +138,9 @@ fun EditorScreen() {
                 Bitmap.createScaledBitmap(original, (original.width * k).toInt().coerceAtLeast(1),
                     (original.height * k).toInt().coerceAtLeast(1), true)
             } else original
-            applyGeometry(small, settings)
+            val result = applyGeometry(small, settings)
+            if (small !== original && result !== small) small.recycle()
+            result
         }
     }
 
@@ -214,9 +220,11 @@ fun EditorScreen() {
             cropOptions.forEach { option ->
                 val selected = settings.crop == option
                 if (selected) Button(onClick = { change(settings.copy(crop = option)) },
-                    enabled = source != null, modifier = Modifier.weight(1f)) { Text(option) }
+                    enabled = source != null, modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp)) { Text(option, maxLines = 1, softWrap = false) }
                 else OutlinedButton(onClick = { change(settings.copy(crop = option)) },
-                    enabled = source != null, modifier = Modifier.weight(1f)) { Text(option) }
+                    enabled = source != null, modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp)) { Text(option, maxLines = 1, softWrap = false) }
             }
         }
 
@@ -242,25 +250,41 @@ fun EditorScreen() {
         }
 
         Spacer(Modifier.height(4.dp))
+        fun performSave(original: Bitmap) {
+            busy = true
+            message = "Saving edited copy…"
+            scope.launch {
+                try {
+                    val output = withContext(Dispatchers.IO) { renderEdited(original, settings) }
+                    val saved = withContext(Dispatchers.IO) { saveCopy(output, context) }
+                    output.recycle()
+                    message = if (saved) "Edited copy saved in Pictures/PIXORA."
+                        else "Could not save the edited copy."
+                } catch (_: OutOfMemoryError) {
+                    message = "Not enough memory to save this edit. Try a smaller photo."
+                } catch (e: Exception) {
+                    message = e.localizedMessage ?: "Could not save the edited copy."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+        val storagePermissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            if (granted) source?.let { performSave(it) }
+            else message = "Storage permission is needed to save photos on Android 8 and 9."
+        }
         Button(
             onClick = {
                 val original = source ?: return@Button
-                busy = true
-                message = "Saving edited copy…"
-                scope.launch {
-                    try {
-                        val output = withContext(Dispatchers.IO) { renderEdited(original, settings) }
-                        val saved = withContext(Dispatchers.IO) { saveCopy(output, context) }
-                        output.recycle()
-                        message = if (saved) "Edited copy saved in Pictures/PIXORA."
-                            else "Could not save the edited copy."
-                    } catch (_: OutOfMemoryError) {
-                        message = "Not enough memory to save this edit. Try a smaller photo."
-                    } catch (e: Exception) {
-                        message = e.localizedMessage ?: "Could not save the edited copy."
-                    } finally {
-                        busy = false
-                    }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    performSave(original)
                 }
             },
             enabled = source != null && !busy,
@@ -316,7 +340,9 @@ private fun applyGeometry(source: Bitmap, state: EditState): Bitmap {
             postRotate(state.rotation.toFloat())
             postScale(if (state.flipX) -1f else 1f, if (state.flipY) -1f else 1f)
         }
-        working = Bitmap.createBitmap(working, 0, 0, working.width, working.height, matrix, true)
+        val rotated = Bitmap.createBitmap(working, 0, 0, working.width, working.height, matrix, true)
+        if (working !== source && rotated !== working) working.recycle()
+        working = rotated
     }
     return working
 }
@@ -338,6 +364,7 @@ private fun renderEdited(source: Bitmap, state: EditState): Bitmap {
     ))
     val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = ColorMatrixColorFilter(matrix) }
     Canvas(result).drawBitmap(working, 0f, 0f, paint)
+    if (working !== source) working.recycle()
     return result
 }
 

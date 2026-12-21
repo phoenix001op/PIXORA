@@ -381,11 +381,11 @@ private fun LiveCameraScreen(
     // frames to the app, and there is no analysis work at all.
     val analysisSupported = capabilities?.supportsAnalysis == true
     // Remember the camera's switches and ratio for next time, and apply the saved performance mode.
-    LaunchedEffect(gridOn, levelOn, facesOn, objectsOn, hintsOn, aspect) {
+    LaunchedEffect(gridOn, levelOn, facesOn, objectsOn, hintsOn, aspect, shotStartedDetection) {
         settings.gridOn = gridOn
         settings.levelOn = levelOn
-        settings.facesOn = facesOn
-        settings.objectsOn = objectsOn
+        settings.facesOn = if (shotStartedDetection) false else facesOn
+        settings.objectsOn = if (shotStartedDetection) false else objectsOn
         settings.hintsOn = hintsOn
         settings.aspect = aspect
     }

@@ -74,8 +74,10 @@ internal fun FilmEditor(
     var intensity by rememberSaveable { mutableStateOf(1f) }
     BackHandler(onBack = onClose)
 
+    var loadFailed by remember(photo.uri) { mutableStateOf(false) }
     val base by produceState<Bitmap?>(null, photo.uri) {
-        value = withContext(Dispatchers.IO) {
+        loadFailed = false
+        val decoded = withContext(Dispatchers.IO) {
             try {
                 PhotoLoader.decode(context, photo.uri, PREVIEW_PX)
             } catch (e: Exception) {
@@ -84,6 +86,8 @@ internal fun FilmEditor(
                 null
             }
         }
+        if (decoded == null) loadFailed = true
+        value = decoded
     }
     val thumbs by produceState(emptyList<ImageBitmap>(), base) {
         val source = base ?: return@produceState
@@ -92,7 +96,11 @@ internal fun FilmEditor(
             val small = Bitmap.createScaledBitmap(
                 source, max(1, (source.width * scale).roundToInt()), max(1, (source.height * scale).roundToInt()), true,
             )
-            FilmLooks.all.map { FilmBitmap.apply(small, it, 1f).asImageBitmap() }
+            try {
+                FilmLooks.all.map { FilmBitmap.apply(small, it, 1f).asImageBitmap() }
+            } finally {
+                if (small !== source) small.recycle()
+            }
         }
     }
     // The look is processed once, at full strength. The strength slider only changes how much of it is drawn
@@ -126,6 +134,8 @@ internal fun FilmEditor(
                     )
                 }
                 if (styled == null && !look.isIdentity) CircularProgressIndicator()
+            } else if (loadFailed) {
+                Text("Could not load this photo.", color = Color.White)
             } else {
                 Text("Loading…", color = Color.White)
             }

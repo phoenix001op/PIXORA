@@ -74,9 +74,11 @@ internal fun FrameEditor(
     var colour by rememberSaveable { mutableStateOf(StampColour.AMBER) }
     BackHandler(onBack = onClose)
 
+    var loadFailed by remember(photo.uri) { mutableStateOf(false) }
     val stamp = if (stampOn) DateStamp(photo.takenMs, corner, format, colour) else null
     val base by produceState<Bitmap?>(null, photo.uri) {
-        value = withContext(Dispatchers.IO) {
+        loadFailed = false
+        val decoded = withContext(Dispatchers.IO) {
             try {
                 PhotoLoader.decode(context, photo.uri, PREVIEW_PX)
             } catch (e: Exception) {
@@ -85,6 +87,8 @@ internal fun FrameEditor(
                 null
             }
         }
+        if (decoded == null) loadFailed = true
+        value = decoded
     }
     val preview by produceState<ImageBitmap?>(null, base, frame, stamp) {
         val source = base ?: return@produceState
@@ -107,6 +111,8 @@ internal fun FrameEditor(
             val shown = preview
             if (shown != null) {
                 Image(shown, "Framed preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            } else if (loadFailed) {
+                Text("Could not load this photo.", color = Color.White)
             } else {
                 CircularProgressIndicator()
             }

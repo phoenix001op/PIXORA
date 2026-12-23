@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CropPortrait
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -41,11 +43,10 @@ import com.framed.app.ui.theme.FramedAmber
 import com.framed.app.ui.theme.FramedBlack
 import com.framed.app.ui.theme.FramedGrey
 import com.framed.app.ui.theme.FramedOnAmber
-import com.framed.app.ui.theme.FramedOutline
 import com.framed.app.ui.theme.FramedSurface
 import com.framed.app.ui.theme.FramedWhite
 
-/** Outlined chip at the top-left of the viewfinder: composition ratio over the file format. Tap to change ratio. */
+/** Top-left of the viewfinder: composition ratio over the file format. Tap to change ratio. */
 @Composable
 fun RatioChip(
     ratio: String,
@@ -54,17 +55,20 @@ fun RatioChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    Column(
+    Row(
         modifier
-            .clip(shape)
-            .border(1.dp, FramedWhite.copy(alpha = 0.28f), shape)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClickLabel = "Change aspect ratio", onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(ratio, color = FramedAmber, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Text(format, color = FramedGrey, fontSize = 9.sp, letterSpacing = 1.sp)
+        Icon(Icons.Filled.CropPortrait, contentDescription = null, tint = FramedWhite)
+        Column {
+            Text(ratio, color = FramedWhite, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(format, color = FramedAmber, fontSize = 9.sp, letterSpacing = 1.sp)
+        }
+        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = FramedGrey, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -143,9 +147,8 @@ fun ThumbnailButton(
 }
 
 /**
- * The sparkle button: switches the on-device composition assistant (face and object outlines, tap-to-track and
- * framing hints) on or off. [supported] is false on cameras that cannot run detection; it then looks dimmed and
- * the screen explains why when tapped.
+ * The sparkle button: starts or stops the AI Shot Finder. [supported] is false on cameras that cannot run
+ * detection; it then looks dimmed and the screen explains why when tapped.
  */
 @Composable
 fun AssistButton(
@@ -160,8 +163,14 @@ fun AssistButton(
         modifier
             .size(52.dp)
             .clip(CircleShape)
-            .background(if (filled) FramedAmber else FramedSurface, CircleShape)
-            .border(1.5.dp, if (supported) FramedAmber else FramedOutline, CircleShape)
+            .background(
+                when {
+                    filled -> FramedAmber
+                    supported -> FramedAmber.copy(alpha = 0.18f)
+                    else -> FramedSurface
+                },
+                CircleShape,
+            )
             .clickable(onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -194,8 +203,7 @@ fun ZoomPills(
                 Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (stop.selected) Color(0x66000000) else Color.Transparent, CircleShape)
-                    .border(1.dp, if (stop.selected) FramedAmber else Color.Transparent, CircleShape)
+                    .background(if (stop.selected) FramedAmber.copy(alpha = 0.22f) else FramedSurface, CircleShape)
                     .clickable(enabled = !stop.custom, onClickLabel = "Zoom ${stop.label}") { onSelect(stop.ratio) },
                 contentAlignment = Alignment.Center,
             ) {

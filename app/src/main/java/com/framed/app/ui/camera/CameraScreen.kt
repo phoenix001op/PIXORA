@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.FlashAuto
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -153,6 +154,7 @@ private fun LiveCameraScreen(
     var exposure by remember { mutableStateOf(0f) }
     var guidesOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var dialOpen by rememberSaveable { mutableStateOf(false) }
     var gridOn by rememberSaveable { mutableStateOf(settings.gridOn) }
     var levelOn by rememberSaveable { mutableStateOf(settings.levelOn) }
     var manualSettings by remember { mutableStateOf(ManualCameraSettings()) }
@@ -226,17 +228,6 @@ private fun LiveCameraScreen(
         dial = param
         if (param.manual && !manualSettings.enabled) setManualEnabled(true)
         else if (!param.manual && manualSettings.enabled) setManualEnabled(false)
-    }
-
-    fun toggleAssist() {
-        if (capabilities?.supportsAnalysis != true) {
-            statusMessage = "This camera cannot run detection while taking photos."
-            return
-        }
-        val next = !(facesOn || objectsOn)
-        facesOn = next
-        objectsOn = next
-        hintsOn = next
     }
 
     fun setShotFinder(on: Boolean) {
@@ -438,10 +429,9 @@ private fun LiveCameraScreen(
 
     // A manual parameter cannot stay selected once manual mode is off (for example after switching camera).
     val shownDial = if (dial.manual && !manualSettings.enabled) DialParam.AUTO else dial
-    val assistOn = facesOn || objectsOn
 
     Column(Modifier.fillMaxSize().background(FramedBlack)) {
-        // Top bar: ratio chip on the left; flash, switch camera and the menu on the right.
+        // Top bar: ratio chip on the left; flash, switch camera, guides and the menu on the right.
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -493,17 +483,33 @@ private fun LiveCameraScreen(
                         },
                     )
                 }
+                TopIconButton(
+                    icon = Icons.Filled.Tune,
+                    description = "Guides and assist",
+                    tint = if (guidesOpen) FramedAmber else FramedWhite,
+                    onClick = { guidesOpen = !guidesOpen },
+                )
                 Box {
                     TopIconButton(
                         icon = Icons.Filled.MoreHoriz,
                         description = "More options",
-                        tint = if (guidesOpen) FramedAmber else FramedWhite,
                         onClick = { menuOpen = true },
                     )
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Guides and assist") },
-                            onClick = { menuOpen = false; guidesOpen = !guidesOpen },
+                            text = { Text(if (dialOpen) "Hide manual controls" else "Manual controls") },
+                            onClick = {
+                                menuOpen = false
+                                dialOpen = !dialOpen
+                                // Closing returns to automatic, so no hidden setting stays applied.
+                                if (!dialOpen) {
+                                    selectDial(DialParam.AUTO)
+                                    if (exposure != 0f) {
+                                        exposure = 0f
+                                        controller.setExposure(0) { message -> statusMessage = message }
+                                    }
+                                }
+                            },
                         )
                         DropdownMenuItem(
                             text = { Text("Edit") },
@@ -527,7 +533,7 @@ private fun LiveCameraScreen(
             Box(
                 modifier = Modifier
                     .aspectRatio(aspect.widthOverHeight(portrait))
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(FramedSurface),
                 contentAlignment = Alignment.Center,
             ) {
@@ -685,33 +691,36 @@ private fun LiveCameraScreen(
             }
         }
 
-        // Controls under the viewfinder: exposure dial, hint line, zoom buttons, then gallery / shutter / assist.
+        // Controls under the viewfinder: hint line, zoom buttons, then gallery / shutter / Shot Finder.
+        // The exposure dial is opened from the "···" menu.
         val caps = capabilities
-        if (caps != null && cameraReady) {
-            ExposureDial(
-                caps = caps,
-                manual = manualSettings,
-                exposure = exposure,
-                selected = shownDial,
-                onSelect = ::selectDial,
-                onUnavailable = { statusMessage = it },
-                onExposure = {
-                    exposure = it
-                    controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
-                },
-                onManual = { manualSettings = it },
-            )
-        } else {
-            Spacer(Modifier.height(ExposureDialHeight))
+        if (dialOpen || manualSettings.enabled) {
+            if (caps != null && cameraReady) {
+                ExposureDial(
+                    caps = caps,
+                    manual = manualSettings,
+                    exposure = exposure,
+                    selected = shownDial,
+                    onSelect = ::selectDial,
+                    onUnavailable = { statusMessage = it },
+                    onExposure = {
+                        exposure = it
+                        controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
+                    },
+                    onManual = { manualSettings = it },
+                )
+            } else {
+                Spacer(Modifier.height(ExposureDialHeight))
+            }
         }
 
         Text(
             text = when {
                 !cameraReady -> " "
                 !analysisSupported -> "Pinch to zoom · tap to focus"
-                shotOn -> "AI Shot Finder on · follow the guide, then press the shutter"
-                assistOn -> "Composition assist on · tap an outlined subject to track it"
-                else -> "Tap the sparkle button for composition assist"
+                shotOn -> "Follow the guide, then press the shutter"
+                facesOn || objectsOn -> "Tap an outlined subject to track it · ✦ to scan"
+                else -> "Tap ✦ to scan a new scene"
             },
             color = FramedGrey,
             fontSize = 12.sp,
@@ -755,10 +764,10 @@ private fun LiveCameraScreen(
                 },
             )
             AssistButton(
-                active = assistOn,
+                active = shotOn,
                 supported = analysisSupported,
-                description = if (assistOn) "Turn composition assist off" else "Turn composition assist on",
-                onClick = ::toggleAssist,
+                description = if (shotOn) "Stop AI Shot Finder" else "Start AI Shot Finder",
+                onClick = { setShotFinder(!shotOn) },
             )
         }
     }
@@ -773,7 +782,7 @@ private fun Toast(text: String, color: Color) {
 }
 
 /**
- * Composition guides and on-device detection switches, opened from the "···" menu. Zoom, exposure and manual
+ * Composition guides and on-device detection switches, opened from the top bar. Zoom, exposure and manual
  * controls live on the viewfinder itself (zoom buttons and the exposure dial).
  */
 @Composable

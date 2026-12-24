@@ -88,6 +88,7 @@ class DetectionHub {
                 // The drawn frame stays on screen even while no subject is found.
                 target = custom ?: state.target,
                 subjectBox = subject?.box,
+                subjectKind = subject?.kind,
                 lightStops = smoothLuma?.let(ExposureAdvisor::stops),
             )
         } else {

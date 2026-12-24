@@ -20,6 +20,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      # Restores the fixed signing key from repository secrets, so updates install over the old app.
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PIXORA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PIXORA_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No signing key secret. This APK cannot update an installed PIXORA."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pixora.keystore"
+          echo "PIXORA_KEYSTORE=$RUNNER_TEMP/pixora.keystore" >> "$GITHUB_ENV"
+          echo "PIXORA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Test and build APK
         run: |
           chmod +x ./gradlew

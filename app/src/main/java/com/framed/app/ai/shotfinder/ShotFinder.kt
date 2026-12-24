@@ -37,6 +37,7 @@ data class ShotState(
     val move: MoveKind? = null,
     /** The subject's box on this frame, used to work out a zoom suggestion. */
     val subjectBox: NormBox? = null,
+    val subjectKind: SubjectKind? = null,
     /** Suggested exposure change in stops (positive: brighter), or null when the light looks fine. */
     val lightStops: Float? = null,
 ) {
@@ -198,6 +199,7 @@ class ShotFinderEngine(
     private var lastSubjectMs = 0L
     private var right: Boolean? = null
     private var smoothScore: Float? = null
+    private var smoothTarget: NormBox? = null
 
     /**
      * [subject] is the subject to guide on, or null when there is none (or it is not currently visible).
@@ -218,8 +220,9 @@ class ShotFinderEngine(
         lastSubjectMs = nowMs
         val column = ShotFinder.rightColumn(subject.box.centerX, right)
         right = column
-        val target = if (custom == null) ShotFinder.target(subject, column)
-        else custom.takeIf { subject.box.visibleArea >= ShotFinder.MIN_AREA }
+        val target = if (custom == null) ShotFinder.target(subject, column)?.let { wanted ->
+            (smoothTarget?.lerpTo(wanted, TARGET_GAIN) ?: wanted).also { smoothTarget = it }
+        } else custom.takeIf { subject.box.visibleArea >= ShotFinder.MIN_AREA }
         if (target == null) {
             candidate = null
             smoothScore = null
@@ -263,7 +266,12 @@ class ShotFinderEngine(
         candidate = null
         right = null
         smoothScore = null
+        smoothTarget = null
         lastSubjectMs = 0L
+    }
+
+    private companion object {
+        const val TARGET_GAIN = 0.25f
     }
 
     private fun ShotState.sameInstruction(other: ShotState) = status == other.status && move == other.move

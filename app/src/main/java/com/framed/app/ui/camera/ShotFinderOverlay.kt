@@ -1,5 +1,8 @@
 package com.framed.app.ui.camera
 
+import android.os.SystemClock
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -25,14 +28,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -46,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.framed.app.ai.detection.DetectionHub
 import com.framed.app.ai.detection.NormBox
+import com.framed.app.ai.shotfinder.AutoZoom
 import com.framed.app.ai.shotfinder.ExposureAdvisor
 import com.framed.app.ai.shotfinder.ShotFinder
 import com.framed.app.ai.shotfinder.ShotState
@@ -54,6 +58,7 @@ import com.framed.app.ui.theme.FramedAmber
 import com.framed.app.ui.theme.FramedGrey
 import com.framed.app.ui.theme.FramedWhite
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private val ReadyColor = Color(0xFF9FE3B0)
@@ -75,13 +80,15 @@ data class ShotCameraState(
  * AI Shot Finder (Stage 11): draws the target frame (suggested, or drawn by the user) and a card with the next
  * move, an alignment bar, and one-tap zoom and exposure suggestions. The target is in preview-frame
  * coordinates, the same as the detection boxes, and this canvas fills exactly that frame, so it lines up at
- * every ratio and lens. The target is dashed while guiding and solid with a "Ready" label when aligned, so
+ * every ratio and lens. The target is four corners, thicker with a "Ready" label when aligned, so
  * colour is never the only cue. Nothing changes on the camera unless the user taps a button.
  */
 @Composable
 fun ShotFinderOverlay(
     hub: DetectionHub,
     camera: ShotCameraState?,
+    autoZoom: Boolean,
+    onAutoZoom: (Boolean) -> Unit,
     onZoom: (Float) -> Unit,
     onExposure: (Int) -> Unit,
     onStop: () -> Unit,
@@ -104,6 +111,23 @@ fun ShotFinderOverlay(
     DisposableEffect(Unit) {
         hub.customFrame = null
         onDispose { hub.customFrame = null }
+    }
+
+    // Zooms in once on a subject that is holding still. A drawn frame is left to the user.
+    val zoomer = remember { AutoZoom() }
+    val latestCamera by rememberUpdatedState(camera)
+    val latestOnZoom by rememberUpdatedState(onZoom)
+    LaunchedEffect(autoZoom, custom, drawing) {
+        zoomer.reset()
+        if (!autoZoom || custom != null || drawing) return@LaunchedEffect
+        while (true) {
+            delay(100)
+            val cam = latestCamera ?: continue
+            val now = hub.state.value.shot
+            val wanted = zoomer.update(now?.subjectBox, now?.subjectKind, cam.zoom, cam.minZoom, cam.maxZoom,
+                SystemClock.elapsedRealtime()) ?: continue
+            animate(cam.zoom, wanted, animationSpec = tween(600)) { value, _ -> latestOnZoom(value) }
+        }
     }
 
     val ready = shot?.isReady == true && !drawing
@@ -206,7 +230,13 @@ fun ShotFinderOverlay(
                     when {
                         drawing -> TextButton(onClick = { drawing = false }) { Text("Cancel") }
                         else -> {
-                            if (camera != null && shot != null) Suggestions(shot, camera, onZoom, onExposure)
+                            TextButton(onClick = { onAutoZoom(!autoZoom) }) {
+                                Text(if (autoZoom) "Auto zoom: on" else "Auto zoom: off")
+                            }
+                            if (camera != null && shot != null) {
+                                // With automatic zoom on there is nothing for a Zoom button to do.
+                                Suggestions(shot, camera, autoZoom && custom == null, onZoom, onExposure)
+                            }
                             TextButton(onClick = { drawing = true }) { Text("Draw frame") }
                             if (custom != null) {
                                 TextButton(onClick = { useFrame(null) }) { Text("Auto frame") }
@@ -224,12 +254,13 @@ fun ShotFinderOverlay(
 private fun Suggestions(
     shot: ShotState,
     camera: ShotCameraState,
+    zoomIsAutomatic: Boolean,
     onZoom: (Float) -> Unit,
     onExposure: (Int) -> Unit,
 ) {
     val subject = shot.subjectBox
     val target = shot.target
-    if (subject != null && target != null) {
+    if (!zoomIsAutomatic && subject != null && target != null) {
         val zoom = ShotFinder.suggestedZoom(subject, target, camera.zoom, camera.minZoom, camera.maxZoom)
         if (zoom != null) {
             TextButton(onClick = { onZoom(zoom) }) { Text("Zoom ${String.format(Locale.US, "%.1f", zoom)}×") }
@@ -247,24 +278,18 @@ private fun Suggestions(
 
 private fun DrawScope.drawTarget(target: NormBox, ready: Boolean) {
     val color = if (ready) ReadyColor else FramedAmber
-    val stroke = 2.5.dp.toPx()
+    val stroke = (if (ready) 4.dp else 2.5.dp).toPx()
     val left = target.left * size.width
     val top = target.top * size.height
-    val boxSize = Size(target.width * size.width, target.height * size.height)
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(left, top),
-        size = boxSize,
-        cornerRadius = CornerRadius(8.dp.toPx()),
-        style = Stroke(
-            width = stroke,
-            pathEffect = if (ready) null else PathEffect.dashPathEffect(floatArrayOf(18f, 12f)),
-        ),
-    )
-    // A small cross at the target centre shows exactly where the subject's centre should be.
-    val cx = left + boxSize.width / 2f
-    val cy = top + boxSize.height / 2f
-    val arm = 8.dp.toPx()
-    drawLine(color, Offset(cx - arm, cy), Offset(cx + arm, cy), stroke)
-    drawLine(color, Offset(cx, cy - arm), Offset(cx, cy + arm), stroke)
+    val right = target.right * size.width
+    val bottom = target.bottom * size.height
+    val arm = minOf(20.dp.toPx(), (right - left) / 3f, (bottom - top) / 3f)
+    fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+        drawLine(color, Offset(x, y), Offset(x + dx * arm, y), stroke, StrokeCap.Round)
+        drawLine(color, Offset(x, y), Offset(x, y + dy * arm), stroke, StrokeCap.Round)
+    }
+    corner(left, top, 1f, 1f)
+    corner(right, top, -1f, 1f)
+    corner(left, bottom, 1f, -1f)
+    corner(right, bottom, -1f, -1f)
 }

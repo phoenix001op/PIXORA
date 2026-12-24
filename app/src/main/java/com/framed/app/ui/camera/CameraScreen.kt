@@ -178,6 +178,8 @@ private fun LiveCameraScreen(
     val detection = remember { DetectionHub() }
     // Exposure index from before the Shot Finder changed it, so stopping puts it back.
     var exposureBeforeShot by remember { mutableStateOf<Float?>(null) }
+    var zoomBeforeShot by remember { mutableStateOf<Float?>(null) }
+    var autoZoomOn by rememberSaveable { mutableStateOf(true) }
     val aimPolicy = remember { FocusAimPolicy() }
     val analyzer = remember {
         val main = Handler(Looper.getMainLooper())
@@ -241,6 +243,11 @@ private fun LiveCameraScreen(
                 controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
                 exposureBeforeShot = null
             }
+            zoomBeforeShot?.let {
+                zoom = it
+                controller.setZoom(it) { message -> statusMessage = message }
+                zoomBeforeShot = null
+            }
             detection.customFrame = null
             // Put detection back the way it was if the Shot Finder was the one that switched it on.
             if (shotStartedDetection) {
@@ -259,6 +266,7 @@ private fun LiveCameraScreen(
             objectsOn = true
             shotStartedDetection = true
         }
+        autoZoomOn = true
         shotOn = true
     }
 
@@ -488,6 +496,7 @@ private fun LiveCameraScreen(
                             manualSettings = ManualCameraSettings()
                             dial = DialParam.AUTO
                             zoom = 1f
+                            zoomBeforeShot = null
                             exposure = 0f
                             exposureBeforeShot = null
                         },
@@ -551,8 +560,9 @@ private fun LiveCameraScreen(
                 AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
                 // Composition aids (Stage 4). Drawn over the exact-ratio frame, so they match what is saved.
-                if (gridOn) GridOverlay(Modifier.fillMaxSize())
-                if (facesOn || objectsOn) DetectionOverlay(detection, Modifier.fillMaxSize())
+                // The Shot Finder shows only its own target frame; the other lines return when it stops.
+                if (gridOn && !shotOn) GridOverlay(Modifier.fillMaxSize())
+                if ((facesOn || objectsOn) && !shotOn) DetectionOverlay(detection, Modifier.fillMaxSize())
 
                 // Transparent gesture layer: pinch to zoom, tap to focus (or to track a detected subject).
                 Box(
@@ -564,6 +574,8 @@ private fun LiveCameraScreen(
                                 if (cameraReady && caps != null && caps.maxZoom > caps.minZoom && zoomChange != 1f) {
                                     val next = (zoom * zoomChange).coerceIn(caps.minZoom, caps.maxZoom)
                                     zoom = next
+                                    autoZoomOn = false
+                                    zoomBeforeShot = null
                                     controller.setZoom(next) { message -> statusMessage = message }
                                 }
                             }
@@ -625,7 +637,7 @@ private fun LiveCameraScreen(
                 )
 
                 // Above the gesture layer so its Calibrate / Reset buttons receive taps; the rest passes through.
-                if (levelOn) LevelIndicator(Modifier.fillMaxSize())
+                if (levelOn && !shotOn) LevelIndicator(Modifier.fillMaxSize())
 
                 if (shotOn) {
                     // Keyed so a drawn frame on screen is dropped together with the hub's copy.
@@ -643,7 +655,10 @@ private fun LiveCameraScreen(
                                 autoExposure = !manualSettings.enabled,
                             )
                         },
+                        autoZoom = autoZoomOn,
+                        onAutoZoom = { autoZoomOn = it },
                         onZoom = { ratio ->
+                            if (zoomBeforeShot == null) zoomBeforeShot = zoom
                             zoom = ratio
                             controller.setZoom(ratio) { message -> statusMessage = message }
                         },
@@ -769,6 +784,8 @@ private fun LiveCameraScreen(
                 ZoomPills(
                     stops = stops,
                     onSelect = { ratio ->
+                        autoZoomOn = false
+                        zoomBeforeShot = null
                         zoom = ratio
                         controller.setZoom(ratio) { message -> statusMessage = message }
                     },

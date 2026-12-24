@@ -13,6 +13,10 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// One fixed signing key lets a new APK install over the old one. CI provides it from repository secrets;
+// without it the debug build falls back to the machine's own temporary debug key.
+val updateKeystore = System.getenv("PIXORA_KEYSTORE")?.takeIf { it.isNotBlank() }?.let(::file)?.takeIf { it.exists() }
+
 android {
     namespace = "com.framed.app"
     compileSdk = 35
@@ -21,11 +25,19 @@ android {
         applicationId = "com.framed.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = (System.currentTimeMillis() / 60_000L).toInt()
         versionName = "0.1.0"
     }
 
     signingConfigs {
+        if (updateKeystore != null) {
+            getByName("debug") {
+                storeFile = updateKeystore
+                storePassword = System.getenv("PIXORA_KEYSTORE_PASSWORD")
+                keyAlias = "pixora"
+                keyPassword = System.getenv("PIXORA_KEYSTORE_PASSWORD")
+            }
+        }
         if (keystoreProps.containsKey("storeFile")) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))

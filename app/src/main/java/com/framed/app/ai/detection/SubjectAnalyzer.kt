@@ -28,7 +28,7 @@ import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
  * general "person / pet / car" recogniser). The UI says so.
  */
 class SubjectAnalyzer(
-    private val onResult: (subjects: List<DetectedSubject>, nowMs: Long) -> Unit,
+    private val onResult: (subjects: List<DetectedSubject>, nowMs: Long, light: LumaGrid?) -> Unit,
     private val onError: (message: String) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
@@ -39,6 +39,9 @@ class SubjectAnalyzer(
     @Volatile var mirror: Boolean = false
 
     @Volatile var minIntervalMs: Long = 120L
+
+    /** Brightness is sampled only while something needs it (the Shot Finder). */
+    @Volatile var measureLight: Boolean = false
 
     private val detectorLock = Any()
     @Volatile private var closed = false
@@ -69,6 +72,7 @@ class SubjectAnalyzer(
                 crop = PixelRect(crop.left.toFloat(), crop.top.toFloat(), crop.right.toFloat(), crop.bottom.toFloat()),
             )
             val mirrored = mirror
+            val light = if (measureLight) sampleLight(image, geometry, mirrored) else null
             val found = ArrayList<DetectedSubject>()
             if (wantFaces) {
                 val detector = faces() ?: return
@@ -88,7 +92,7 @@ class SubjectAnalyzer(
             }
             if (!closed) {
                 consecutiveFailures = 0
-                onResult(found, now)
+                onResult(found, now, light)
             }
         } catch (e: Exception) {
             if (!closed && ++consecutiveFailures == FAILURES_BEFORE_REPORT) {
@@ -96,6 +100,18 @@ class SubjectAnalyzer(
             }
         } finally {
             image.close()
+        }
+    }
+
+    /** Reads the Y (brightness) plane; absolute reads leave the buffer position untouched for ML Kit. */
+    private fun sampleLight(image: ImageProxy, geometry: FrameGeometry, mirrored: Boolean): LumaGrid {
+        val plane = image.planes[0]
+        val buffer = plane.buffer
+        val rect = image.cropRect
+        val crop = PixelRect(rect.left.toFloat(), rect.top.toFloat(), rect.right.toFloat(), rect.bottom.toFloat())
+        return LumaGrid.sample(geometry, crop, mirrored) { x, y ->
+            val index = y * plane.rowStride + x * plane.pixelStride
+            buffer.get(index.coerceIn(0, buffer.limit() - 1)).toInt() and 0xFF
         }
     }
 

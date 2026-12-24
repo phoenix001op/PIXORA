@@ -57,6 +57,47 @@ internal object LevelMath {
     }
 }
 
+/** Level calibration, shared so the Shot Finder agrees with the on-screen level. Kept until the app closes. */
+internal object LevelCalibration {
+    var offset by mutableStateOf(0f)
+}
+
+/**
+ * Reports how far the phone is from upright (degrees, after calibration) while in the composition, and null
+ * when the phone is flat or has no suitable sensor.
+ */
+@Composable
+internal fun RollSensor(onRoll: (Float?) -> Unit) {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        var smoothed: Float? = null
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val (ax, ay, az) = event.values
+                val magnitude = sqrt(ax * ax + ay * ay + az * az)
+                if (magnitude < 1f || sqrt(ax * ax + ay * ay) / magnitude < 0.18f) {
+                    smoothed = null
+                    onRoll(null)
+                    return
+                }
+                val raw = LevelMath.uprightDegrees(ax, ay)
+                smoothed = LevelMath.smooth(smoothed, LevelMath.delta(raw, LevelCalibration.offset))
+                onRoll(smoothed)
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (sensor != null) manager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose {
+            manager?.unregisterListener(listener)
+            onRoll(null)
+        }
+    }
+}
+
 /** Rule-of-thirds grid. Drawn over the preview frame, so lines are at exactly 1/3 and 2/3 of what is saved. */
 @Composable
 fun GridOverlay(modifier: Modifier = Modifier) {
@@ -89,7 +130,6 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
     var rawRoll by remember { mutableStateOf<Float?>(null) }
     var roll by remember { mutableStateOf<Float?>(null) }
     var smoothed by remember { mutableStateOf<Float?>(null) }
-    var calibrationOffset by remember { mutableStateOf(0f) }
     val available = sensorManager != null && gravitySensor != null
 
     if (available) {
@@ -112,7 +152,7 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
 
                     val raw = LevelMath.uprightDegrees(ax, ay)
                     rawRoll = raw
-                    val corrected = LevelMath.delta(raw, calibrationOffset)
+                    val corrected = LevelMath.delta(raw, LevelCalibration.offset)
                     smoothed = LevelMath.smooth(smoothed, corrected)
                     roll = smoothed
                 }
@@ -148,7 +188,7 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
             TextButton(
                 onClick = {
                     rawRoll?.let {
-                        calibrationOffset = it
+                        LevelCalibration.offset = it
                         smoothed = 0f
                         roll = 0f
                     }
@@ -157,7 +197,7 @@ fun LevelIndicator(modifier: Modifier = Modifier) {
             ) { Text("Calibrate") }
             TextButton(
                 onClick = {
-                    calibrationOffset = 0f
+                    LevelCalibration.offset = 0f
                     smoothed = null
                     roll = null
                 },

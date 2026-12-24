@@ -53,6 +53,14 @@ class FrameGeometry(
         )
     }
 
+    /** Converts one point in unrotated buffer coordinates into preview-frame coordinates. */
+    fun pointToFrame(x: Float, y: Float, mirror: Boolean): Pair<Float, Float> {
+        val (ux, uy) = rotatePoint(x, y)
+        val fx = (ux - uprightCrop.left) / uprightCrop.width
+        val fy = (uy - uprightCrop.top) / uprightCrop.height
+        return (if (mirror) 1f - fx else fx) to fy
+    }
+
     /**
      * Converts an upright-image box into preview-frame coordinates.
      * @param mirror true for the front camera, whose preview is mirrored while analysis frames are not

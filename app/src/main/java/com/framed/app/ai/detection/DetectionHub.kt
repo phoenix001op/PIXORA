@@ -3,6 +3,7 @@ package com.framed.app.ai.detection
 import com.framed.app.ai.composition.CompositionAdvisor
 import com.framed.app.ai.composition.CompositionHint
 import com.framed.app.ai.composition.HintStabilizer
+import com.framed.app.ai.shotfinder.ExposureAdvisor
 import com.framed.app.ai.shotfinder.ShotFinderEngine
 import com.framed.app.ai.shotfinder.ShotState
 import com.framed.app.ai.tracking.SubjectTracker
@@ -43,11 +44,19 @@ class DetectionHub {
     /** AI Shot Finder guidance is computed only while this is true. It reuses the detections of the same frame. */
     @Volatile var shotFinderEnabled: Boolean = false
 
+    /** A target frame the user drew for the Shot Finder, or null for the automatic one. */
+    @Volatile var customFrame: NormBox? = null
+
+    /** How far the phone is from upright, in degrees, while the Shot Finder runs; null when unknown. */
+    @Volatile var rollDegrees: Float? = null
+
+    private var smoothLuma: Float? = null
+
     private var latest: List<DetectedSubject> = emptyList()
     private var lostUntilMs = 0L
 
     @Synchronized
-    fun onFrame(subjects: List<DetectedSubject>, nowMs: Long) {
+    fun onFrame(subjects: List<DetectedSubject>, nowMs: Long, light: LumaGrid? = null) {
         latest = subjects
         var tracked: DetectedSubject? = null
         var stale = false
@@ -71,9 +80,19 @@ class DetectionHub {
         val shot = if (shotFinderEnabled) {
             // Same subject choice as the hints; a missing (stale) subject is never guided on.
             val subject = if (stale) null else CompositionAdvisor.mainSubject(subjects, tracked)
-            shotEngine.update(subject, nowMs)
+            val custom = customFrame
+            val state = shotEngine.update(subject, nowMs, custom, rollDegrees)
+            val luma = subject?.let { light?.mean(it.box) }
+            smoothLuma = luma?.let { new -> smoothLuma?.let { it * 0.7f + new * 0.3f } ?: new }
+            state.copy(
+                // The drawn frame stays on screen even while no subject is found.
+                target = custom ?: state.target,
+                subjectBox = subject?.box,
+                lightStops = smoothLuma?.let(ExposureAdvisor::stops),
+            )
         } else {
             shotEngine.reset()
+            smoothLuma = null
             null
         }
         mutableState.value = DetectionSnapshot(subjects, tracked, stale, nowMs < lostUntilMs, hint, shot)
@@ -99,6 +118,7 @@ class DetectionHub {
         tracker.clear()
         stabilizer.reset()
         shotEngine.reset()
+        smoothLuma = null
         latest = emptyList()
         lostUntilMs = 0L
         mutableState.value = DetectionSnapshot()

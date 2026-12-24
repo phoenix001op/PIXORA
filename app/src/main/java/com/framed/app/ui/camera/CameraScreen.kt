@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import com.framed.app.data.settings.AppSettings
 import androidx.compose.runtime.remember
@@ -175,6 +176,8 @@ private fun LiveCameraScreen(
     var shotOn by rememberSaveable { mutableStateOf(false) }
     var shotStartedDetection by rememberSaveable { mutableStateOf(false) }
     val detection = remember { DetectionHub() }
+    // Exposure index from before the Shot Finder changed it, so stopping puts it back.
+    var exposureBeforeShot by remember { mutableStateOf<Float?>(null) }
     val aimPolicy = remember { FocusAimPolicy() }
     val analyzer = remember {
         val main = Handler(Looper.getMainLooper())
@@ -233,6 +236,12 @@ private fun LiveCameraScreen(
     fun setShotFinder(on: Boolean) {
         if (!on) {
             shotOn = false
+            exposureBeforeShot?.let {
+                exposure = it
+                controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
+                exposureBeforeShot = null
+            }
+            detection.customFrame = null
             // Put detection back the way it was if the Shot Finder was the one that switched it on.
             if (shotStartedDetection) {
                 facesOn = false
@@ -384,8 +393,7 @@ private fun LiveCameraScreen(
     // Switching all detection off also ends the Shot Finder, which depends on it.
     LaunchedEffect(facesOn, objectsOn) {
         if (shotOn && !facesOn && !objectsOn) {
-            shotOn = false
-            shotStartedDetection = false
+            setShotFinder(false)
         }
     }
     LaunchedEffect(analyzer, facesOn, objectsOn, hintsOn, shotOn, lensFacing, analysisSupported) {
@@ -396,6 +404,7 @@ private fun LiveCameraScreen(
         detection.hintsEnabled = hintsOn && !shotOn
         val active = (facesOn || objectsOn) && analysisSupported
         detection.shotFinderEnabled = shotOn && active
+        analyzer.measureLight = shotOn && active
         controller.setAnalyzer(if (active) analyzer else null)
         if (!active) detection.reset()
     }
@@ -480,6 +489,7 @@ private fun LiveCameraScreen(
                             dial = DialParam.AUTO
                             zoom = 1f
                             exposure = 0f
+                            exposureBeforeShot = null
                         },
                     )
                 }
@@ -504,6 +514,7 @@ private fun LiveCameraScreen(
                                 // Closing returns to automatic, so no hidden setting stays applied.
                                 if (!dialOpen) {
                                     selectDial(DialParam.AUTO)
+                                    exposureBeforeShot = null
                                     if (exposure != 0f) {
                                         exposure = 0f
                                         controller.setExposure(0) { message -> statusMessage = message }
@@ -617,11 +628,33 @@ private fun LiveCameraScreen(
                 if (levelOn) LevelIndicator(Modifier.fillMaxSize())
 
                 if (shotOn) {
-                    ShotFinderOverlay(
+                    // Keyed so a drawn frame on screen is dropped together with the hub's copy.
+                    key(lensFacing, aspect, portrait) { ShotFinderOverlay(
                         hub = detection,
+                        camera = capabilities?.takeIf { cameraReady }?.let { caps ->
+                            ShotCameraState(
+                                zoom = zoom,
+                                minZoom = caps.minZoom,
+                                maxZoom = caps.maxZoom,
+                                exposureIndex = exposure.roundToInt(),
+                                exposureStep = caps.exposureStep,
+                                exposureMin = caps.exposureMin,
+                                exposureMax = caps.exposureMax,
+                                autoExposure = !manualSettings.enabled,
+                            )
+                        },
+                        onZoom = { ratio ->
+                            zoom = ratio
+                            controller.setZoom(ratio) { message -> statusMessage = message }
+                        },
+                        onExposure = { index ->
+                            if (exposureBeforeShot == null) exposureBeforeShot = exposure
+                            exposure = index.toFloat()
+                            controller.setExposure(index) { message -> statusMessage = message }
+                        },
                         onStop = { setShotFinder(false) },
                         modifier = Modifier.fillMaxSize(),
-                    )
+                    ) }
                 }
 
                 if (facesOn || objectsOn) {
@@ -705,6 +738,7 @@ private fun LiveCameraScreen(
                     onUnavailable = { statusMessage = it },
                     onExposure = {
                         exposure = it
+                        exposureBeforeShot = null
                         controller.setExposure(it.roundToInt()) { message -> statusMessage = message }
                     },
                     onManual = { manualSettings = it },
@@ -806,8 +840,8 @@ private fun GuidesPanel(
         Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(14.dp)) {
             Text("AI Shot Finder", color = FramedWhite, style = MaterialTheme.typography.labelMedium)
             SwitchRow("Start AI Shot Finder", shotOn, onShot, enabled = analysisSupported)
-            Text("Suggests a target frame for the main face or object and tells you how to move the phone. " +
-                "You still press the shutter. It uses the detection on this phone and works best with one clear " +
+            Text("Suggests a target frame for the main face or object (or draw your own), tells you how to move " +
+                "the phone, and offers zoom and exposure changes. You still press the shutter. It uses the detection on this phone and works best with one clear " +
                 "subject; it does not recognise scenes.",
                 color = FramedGrey, style = MaterialTheme.typography.bodySmall)
 

@@ -21,6 +21,7 @@ enum class MoveKind(val message: String) {
     TILT_DOWN("Tilt down slightly."),
     MOVE_CLOSER("Subject is small. Move closer or zoom in."),
     WIDEN("Try a wider composition."),
+    STRAIGHTEN("Straighten the phone."),
 }
 
 /**
@@ -34,6 +35,10 @@ data class ShotState(
     val target: NormBox? = null,
     val score: Float = 0f,
     val move: MoveKind? = null,
+    /** The subject's box on this frame, used to work out a zoom suggestion. */
+    val subjectBox: NormBox? = null,
+    /** Suggested exposure change in stops (positive: brighter), or null when the light looks fine. */
+    val lightStops: Float? = null,
 ) {
     val isReady: Boolean get() = status == ShotStatus.READY
 
@@ -143,6 +148,37 @@ object ShotFinder {
         return if (worst.first <= 1f) null else worst.second
     }
 
+    /** Smallest side of a frame the user draws, as a share of the preview side. */
+    const val MIN_CUSTOM_SIDE = 0.1f
+
+    /** The frame a user dragged from one corner to the other, or null when it is too small to be meant. */
+    fun customFrame(x1: Float, y1: Float, x2: Float, y2: Float): NormBox? {
+        val box = NormBox(
+            min(x1, x2).coerceIn(0f, 1f), min(y1, y2).coerceIn(0f, 1f),
+            max(x1, x2).coerceIn(0f, 1f), max(y1, y2).coerceIn(0f, 1f),
+        )
+        return if (box.width < MIN_CUSTOM_SIDE || box.height < MIN_CUSTOM_SIDE) null else box
+    }
+
+    /** Roll (degrees either way) beyond which the phone counts as tilted. */
+    const val ROLL_TOLERANCE = 3f
+
+    /** A zoom change smaller than this ratio is not worth suggesting. */
+    private const val MIN_ZOOM_CHANGE = 1.15f
+
+    /**
+     * The zoom ratio that would make [subject] about as large as [target], kept inside the camera's range and
+     * rounded to one decimal, or null when the current zoom [zoom] is already close enough.
+     */
+    fun suggestedZoom(subject: NormBox, target: NormBox, zoom: Float, minZoom: Float, maxZoom: Float): Float? {
+        val subjectArea = subject.width * subject.height
+        val targetArea = target.width * target.height
+        if (subjectArea <= 0f || targetArea <= 0f || zoom <= 0f || maxZoom <= minZoom) return null
+        val wanted = (zoom * sqrt(targetArea / subjectArea)).coerceIn(minZoom, maxZoom)
+        val rounded = (Math.round(wanted * 10f) / 10f).coerceIn(minZoom, maxZoom)
+        return if (abs(ln(rounded / zoom)) < ln(MIN_ZOOM_CHANGE)) null else rounded
+    }
+
     private val LN2 = ln(2f)
 }
 
@@ -163,8 +199,17 @@ class ShotFinderEngine(
     private var right: Boolean? = null
     private var smoothScore: Float? = null
 
-    /** [subject] is the subject to guide on, or null when there is none (or it is not currently visible). */
-    fun update(subject: DetectedSubject?, nowMs: Long): ShotState {
+    /**
+     * [subject] is the subject to guide on, or null when there is none (or it is not currently visible).
+     * [custom] is a frame the user drew; it replaces the automatic target. [rollDegrees] is how far the phone
+     * is from upright, or null when unknown.
+     */
+    fun update(
+        subject: DetectedSubject?,
+        nowMs: Long,
+        custom: NormBox? = null,
+        rollDegrees: Float? = null,
+    ): ShotState {
         if (subject == null) {
             candidate = null
             if (shown.status != ShotStatus.NO_SUBJECT && nowMs - lastSubjectMs >= clearMs) reset()
@@ -173,7 +218,8 @@ class ShotFinderEngine(
         lastSubjectMs = nowMs
         val column = ShotFinder.rightColumn(subject.box.centerX, right)
         right = column
-        val target = ShotFinder.target(subject, column)
+        val target = if (custom == null) ShotFinder.target(subject, column)
+        else custom.takeIf { subject.box.visibleArea >= ShotFinder.MIN_AREA }
         if (target == null) {
             candidate = null
             smoothScore = null
@@ -183,7 +229,9 @@ class ShotFinderEngine(
         val measure = ShotFinder.measure(subject.box, target)
         val score = smoothScore?.let { it * 0.6f + measure.score * 0.4f } ?: measure.score
         smoothScore = score
-        val move = ShotFinder.nextMove(measure)
+        // Framing first; the tilt is only asked about once the subject is where it should be.
+        val tilted = rollDegrees != null && abs(rollDegrees) > ShotFinder.ROLL_TOLERANCE
+        val move = ShotFinder.nextMove(measure) ?: MoveKind.STRAIGHTEN.takeIf { tilted }
         val raw = if (move == null) {
             ShotState(ShotStatus.READY, "Ready. Press the shutter when you like it.", target, score, null)
         } else {

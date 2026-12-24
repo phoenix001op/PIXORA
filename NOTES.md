@@ -439,6 +439,15 @@ See [BUGS.md](BUGS.md#known-limits) for known limits.
 - **Verification so far:** none. Written without a compiler; CI has not run. **Not verified:** that it compiles, the unit tests pass, the target frame lines up on screen, the card fits the 1600x720 screen at all ratios, front/rear lens, rotation, guidance stability on a moving subject, battery use.
 - **Device test script:** (1) Guides panel > Start AI Shot Finder; the card appears with "Looking for a subject". (2) Point at a face: a dashed frame appears on a third, the card says which way to move; follow it and the bar rises to Ready (solid frame, tick). (3) Press the shutter yourself; the photo is saved as usual. (4) Try 4:3, 16:9, 1:1, the front camera, landscape; the frame must sit on the same place the detection boxes would. (5) Point at nothing: the message says no subject found. (6) Stop button and the switch both end it; Faces/Objects return to what they were. (7) Zoom, tap-to-focus, manual controls, flash still work with it on.
 
+### Step V — Shot Finder improvements (2026-12-24)
+
+- **Zoom suggestion:** a "Zoom N×" button when the subject's size differs from the target by 1.15 or more (`ShotFinder.suggestedZoom`).
+- **Exposure suggestion:** "Brighten" / "Darken" when the subject's average brightness is under 70 or over 190 (`ExposureAdvisor`, `LumaGrid`, sampled from the existing analysis frame only while the Shot Finder runs). At most 1 EV per tap; the earlier value returns on Stop. Hidden in manual mode.
+- **Draw frame:** drag a rectangle and it becomes the target; "Auto frame" goes back. Cleared on Stop, lens, ratio or orientation change.
+- **Phone tilt:** over 3 degrees, "Straighten the phone" is asked once the subject is framed (`RollSensor`, shares the level's calibration).
+- **Ready feedback:** a short vibration when the shot becomes aligned.
+- **Verification:** CI only. **Not verified on a phone:** drawing gesture, card position, exposure thresholds, zoom accuracy, tilt, vibration (depends on the phone's haptic setting).
+
 ### Goal
 
 Help the user find a strong camera angle and composition for the scene in front of them. The feature should analyse the live camera view, suggest a useful framing/angle, and guide the user to reposition the phone until the composition is close to the suggestion. It is a camera assistant, not an automatic shutter: the user remains in control and takes the photo.
